@@ -1,0 +1,122 @@
+# BriefReady | Tech Solverzz · Round 2
+
+BriefReady helps freelancers turn informal client requests into an editable brief, checklist and prioritized follow-up. It runs locally in the browser.
+
+## Run the demo
+
+Open BriefReady.html in Edge or Chrome. This is a complete, offline copy of the production build. Use New review to paste one English request (up to 15,000 characters). Clear data after using shared devices.
+
+## 90-second judge walkthrough
+
+1. Open the bakery example. Select “clean” and explain why style is uncertain. Select the contact form finding to locate its exact source. Choose Missing to show the unresolved menu behavior and form destination.
+2. Show “To be confirmed” under Timeline in Draft brief. Choose Add client reply and paste this fictional answer.
+
+> The menu is view-only. Send form submissions to hello@example.com. Launch by January 12, 2027. Budget is $2500. We will provide copy.
+
+3. Compare the new open count and updated draft. Look for the deadline and form destination. The design reference still needs a client answer. Show the undo option.
+4. Change an editable line. Check a task. Open Questions and choose Polite email, then Copy. Use Export all and select Markdown to view the bundle before downloading.
+5. Load Quick request. A request for a modern website should never acquire an invented page count.
+
+## Five-feature demo
+
+Choose Load sample → Scope change demo to open a fictional bakery request and reply. Compare the two readiness scores, then use Download comparison PDF for a version-specific report. The report can include previous wording and omitted questions, so review it before sharing. In Risks, inspect the source messages and use Add scope question to create a P1 pricing question. Open the readiness ring to review remaining decisions by priority. Projects can sort by name, readiness or recent activity. Export PDF downloads the current client brief separately.
+
+## Project tools
+
+Choose New review to create a separate project. Pick General, Website, Mobile app, Branding, E-commerce or Video. The project type adds specific questions to the audit. Switch presets from the readiness ring. This rebuilds the draft and saves a version.
+
+- Projects searches names, request text and replies. Filter by approval status or delete an individual project. Clear data removes the entire current library and its versions.
+- Readiness is the percentage of active findings marked Confirmed, with equal weight and rounding to the nearest percent. It measures the evidence in the request, not delivery progress or a guarantee of completeness.
+- Risks shows possible conflicting dates, budgets, page counts and contested features, plus missing decisions and their possible impact. Check new scope against the last approved snapshot, or the first saved version if no approval exists. Added work is a review prompt. The client may already have agreed to it.
+- Compare shows the changes in confirmed evidence, open decisions, editable fields, checklist and selected questions. Use the dropdown to compare with an earlier version.
+- History creates manual checkpoints and keeps snapshots before reanalysis. Restoring makes a new draft. Inline edits are autosaved, so save a checkpoint before a series of edits you might want to undo.
+- Approval records confirmation already received from the client. Include the name, channel and reference. It is a manual record without identity verification or a digital signature. Editing an approved version archives that approval and starts a draft.
+- Export PDF downloads the current brief, checklist and selected questions. The approval name, date and channel appear when approved. The internal note stays private. Review the PDF before sharing. Unsupported font lines use local browser rendering.
+
+Try replying to the bakery sample with “The menu is view-only. Add checkout and a chatbot. Budget is $800. Launch May 8.” Then add “Budget is $950. Launch May 10.” Inspect Risks, Compare and History. These are fictional demo inputs.
+
+The app migrates existing drafts to a project library. Browser storage and the local server have finite capacity. Watch the save indicator before leaving. A PDF is a readable export and cannot restore the full project history.
+
+Codex generated these additions using React, TypeScript and pdf-lib. Run node tools-browser.cjs after building with Playwright and Edge available for a demonstration with test data. The script creates example.pdf and screenshots in the working directory.
+
+
+## Source and deployment
+
+Use Node.js 24 with npm. From the repository root run the following commands.
+
+```sh
+npm ci
+npm test
+npm run build
+npm start
+```
+
+The production artifact is dist/index.html. It contains the scripts, styles, icons, notices and font. Open http://127.0.0.1:43871/ for local accounts. See ACCOUNTS.md. For guest-only static hosting, publish only the HTML file. Never publish the data folder. To reproduce the browser tests with Microsoft Edge installed, run npm install --no-save --package-lock=false playwright followed by node browser.cjs after building. The script writes desktop and mobile screenshots in the working directory.
+
+## Architecture and plan alignment
+
+- React 18 and TypeScript handle state, editable fields, dialogs, filtering and quote navigation in src/main.tsx. Tailwind 3, custom CSS and Lucide React implement the responsive workspace. Geist and Newsreader are bundled locally via Fontsource. The 3D project folder uses CSS perspective and inline SVG in src/Desk.tsx. The Reduce motion preference under How it works, or a device preference for reduced motion, disables the animations and cursor trail.
+- src/analyze.ts uses deterministic English patterns, clause context, conflict checks and gap rules. It binds each nonmissing finding to an exact substring. Its vocabulary and examples draw on the Round 1 plan, event brief and synthetic fixtures.
+- src/model.ts builds drafts from confirmed phrases, ranks and selects questions, and serializes text and Markdown. Replies append evidence and rebuild the model. One prior snapshot in memory supports undo until another analysis or reload.
+- All three planned improvements are available. Bidirectional navigation connects quotes to findings. Reply review updates recognized decisions. Chat, email and Markdown exports use the same edited state.
+- Vite and vite-plugin-singlefile produce the standalone file. TypeScript checks the build. Vitest and Playwright cover the model and browser behavior. See package-lock.json for dependencies and THIRD-PARTY.txt for distribution notices.
+- No inference APIs, hosted AI models, analytics, external backend or downloaded training data are used. In guest mode, browser localStorage holds the project library unencrypted where supported. Clipboard and Blob downloads are explicit user actions. Clear data does not erase downloaded files or clipboard contents.
+
+## Validation and limits
+
+All 26 Vitest cases passed in the development run. An automated Edge run checked navigation, reply updates, undo, restoring saved edits, checklist toggles, clipboard API success feedback, downloaded Markdown contents, clearing and new input. All four tabs passed page width checks at 360, 768, 900 and 1280 CSS pixels. Clipboard feedback checks API success without reading the system clipboard. The phone layout was checked in emulation. These are software tests. No human testing results are claimed.
+
+English rules can miss unfamiliar phrasing, confuse distinct milestones and fail to interpret complex negation. Dates are matched as text. Quote matching verifies the wording, not the interpretation. Verify the draft manually. Changes to a quote status rebuild the output but do not recompute every related gap. Reply analysis can replace edits. Future work includes field-level merges and evaluating more real requests with consent.
+
+## Before submitting
+
+Verify the organizer's build window and AI rules. Publish eligible source and truthful history to a judge-accessible repository or obtain approval for an alternative. Test access from a signed-out session. No hosting or repository publication is included here.
+
+**AI disclosure draft** — OpenAI Codex adapted the previous AI-assisted vanilla JavaScript prototype and generated the React interface, local analysis rules, export logic, test scripts and documentation using the event problem statement and the Tech Solverzz Round 1 plan. Codex ran automated tests and revised conflict handling. Add any other assistance and describe your own subsequent work accurately.
+
+### Contribution log to complete
+
+These are planned roles from Round 1. Record only work each member actually carried out and attach evidence.
+
+| Member | Planned area | Actual contribution and evidence |
+|---|---|---|
+| S Leana Gowri Shankar | Lead and UI | Pending |
+| V. Kumaragurubaran | Extraction | Pending |
+| Naga Dharshini | Design | Pending |
+| Levin E | State and export | Pending |
+| Nethra P | Research | Pending |
+| C Kishothadaman | Documentation and QA | Pending |
+
+### Usability test sheet
+
+Ask 3–5 consenting freelancers or student teams to use fictional messages. Ask each to identify an unsupported assumption, find the original quote, add a deadline and copy a client message without coaching. Time the task and ask which status they found least clear. Capture one row per session.
+
+| Anonymous ID / date | Time | Tasks completed | Misclassification or friction | Feedback with consent | Change and retest |
+|---|---|---|---|---|---|
+| | | | | | |
+
+
+
+
+## Theme switch
+
+Use the moon or sun beside New review. The initial theme follows the device until a choice is saved locally. The canvas transition originates at the control, covers the viewport, changes the palette and reveals the new workspace. It skips motion for reduced-motion users and ends immediately on resize. The appearance preference is stored separately from client data.
+
+The Codex-generated theme extension uses React, Lucide and the browser Canvas API. The automated Edge workflow checks both directions, reload persistence, edit preservation and the reduced-motion path.
+The interface in src/studio.css uses paper textures, translucent surfaces and backdrop filters with a reduced-transparency fallback. Codex generated the styling. No additional dependencies are required.
+Codex adapted the AI-generated Aurora and Ink Pulse concepts as original SVG mouse cursors with canvas trails. The cursor images are bundled offline. Reduced motion disables trails. Editing fields use a text cursor.
+The workspace includes an interactive folder that opens Projects. Codex generated the 3D folder, animated stationery and view transitions. Choose the pencil beside the title to name a project. The name is saved locally and included in the exported project brief. Codex generated the workspace styling, naming feature and associated browser checks.
+
+
+The optional local account server, QR enrollment UI and related tests were generated by Codex. Run node accounts-browser.cjs after building with Playwright available for an isolated Edge check of registration, authenticator login, recovery login, sign-out and guest separation. The sample account is temporary. See ACCOUNTS.md for limitations and storage details.
+Existing guest storage keys and account data are retained for compatibility.
+
+
+## Glass workspace
+
+The AI-generated room photograph in src/room.png is bundled into the offline build. Codex implemented the lighting, entrance sequence, moving glass edge and layered file animation using CSS and React. The two user-supplied GIFs informed the design and are not distributed with the app.
+
+Open Projects by selecting the folder. Move a pointer over it to tilt the cover. Select one of the four swatches below it to choose the finish. The finish is a local display preference, separate from project content. Use Show annotations beneath the original request to display solid and dashed underlines.
+
+Device motion preferences or Reduce motion in How it works turn off the entrance sequence, folder motion, pointer trail and liquid theme transition.
+The light theme uses a separate AI-generated daylight image of the room, bundled in src/daylight.png. The night background and daylight background work offline. Use the sun or moon in the top bar to switch between them.

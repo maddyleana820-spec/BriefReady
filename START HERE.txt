@@ -1,0 +1,11 @@
+BriefReady
+
+Extract the entire ZIP first.
+
+Guest demo: open index.html in Edge or Chrome. No installation required.
+
+Local accounts and 2FA: install Node.js 24 or later and run Start BriefReady.cmd on Windows, or run node server.cjs from this folder. Open http://127.0.0.1:43871/ while the server is running.
+
+Editable React project: see Source/README.md. The offline build is index.html in the root folder.
+
+Intro: adapted by Codex from the supplied Animate UI page snapshot with original BriefReady branding. Use How it works > Replay intro. Reduced motion skips the animation.

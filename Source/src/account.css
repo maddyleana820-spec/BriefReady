@@ -1,0 +1,115 @@
+.account-btn,
+.account-box h2 {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.account-btn {
+  font-size: 14px;
+  font-weight: 700;
+  color: var(--inktext);
+}
+.account-btn span {
+  max-width: 105px;
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
+.account-btn svg {
+  width: 18px;
+}
+.account-box h2 svg,
+.auth-link,
+.account-btn:hover {
+  color: var(--blue);
+}
+dialog.account-box {
+  width: min(430px, 94%);
+  padding: 26px;
+}
+.account-box label {
+  display: block;
+  margin-top: 14px;
+  font-size: 14px;
+  font-weight: 650;
+}
+.account-box input {
+  display: block;
+  margin-top: 6px;
+  border: 1px solid var(--edge);
+  background: var(--facet);
+  width: 100%;
+  padding: 11px 13px;
+  border-radius: 10px;
+  font-weight: 500;
+}
+.auth-link {
+  display: block;
+  margin: 16px auto 0;
+  font-size: 14px;
+  font-weight: 700;
+}
+.account-box p {
+  font-size: 14px;
+}
+.account-box .auth-error {
+  color: var(--error, #b3274e);
+}
+.dark .account-box {
+  --error: #ffafba;
+}
+.qr {
+  width: fit-content;
+  margin: 14px auto;
+  padding: 5px;
+  border-radius: 12px;
+  background: white;
+}
+.account-box details {
+  font-size: 13px;
+  margin: 12px 0;
+  text-align: center;
+}
+.account-box code {
+  display: block;
+  padding: 6px;
+  user-select: all;
+  overflow-wrap: anywhere;
+}
+.codes {
+  border-radius: 10px;
+  background: var(--facet);
+  text-align: center;
+}
+.account-box summary {
+  cursor: pointer;
+  color: var(--blue);
+}
+@media (max-width: 720px) {
+  .account-btn span {
+    display: none;
+  }
+  header nav.wrap > div:last-child {
+    gap: 7px;
+  }
+}
+@media (max-width: 390px) {
+  nav .help {
+    display: none;
+  }
+  header .btn {
+    font-size: 12px;
+  }
+}
+dialog.account-box[open] {
+  animation: none;
+}
+:root dialog.account-box {
+  background: #f5f9ff;
+}
+:root.dark dialog.account-box {
+  background: #142139;
+}
+.account-box input {
+  border-color: #748eb766;
+}

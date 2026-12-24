@@ -1,0 +1,155 @@
+/* Daylight only. The existing .dark rules and canvas transition are shared unchanged. */
+:root:not(.dark) {
+  color-scheme: light;
+  background: #e5edf5;
+  --paper: #f8faff;
+  --inktext: #142037;
+  --soft: #30415d;
+  --gray: #4b5b73;
+  --blue: #304f88;
+  --edge: #233e621c;
+  --rim: #243b5a32;
+  --orange: #4769a8;
+  --facet: #e8eff8;
+  --high: #e2ebfb;
+  --sheet: #fbfcff;
+  --glass: #ffffffcf;
+}
+:root:not(.dark) .room {
+  background-image: url("./daylight.png");
+  background-color: #e5edf5;
+}
+:root:not(.dark) .screen {
+  background: linear-gradient(125deg, #ffffff80, #f5faff65 49%, #e5eef7a8);
+  border-color: #ffffffd9;
+  backdrop-filter: blur(21px) saturate(110%);
+  box-shadow:
+    inset 0 1px 2px #fff,
+    inset 0 -1px 2px #ffffff85,
+    0 30px 85px #172c5336,
+    0 4px 12px #25334912;
+}
+:root:not(.dark) .screen-scroll {
+  scrollbar-color: #586c8a45 transparent;
+}
+:root:not(.dark) .screen :is(header, .hero, .tools, .privacy, footer) {
+  --soft: inherit;
+  --inktext: inherit;
+  --gray: inherit;
+  --blue: inherit;
+  --edge: inherit;
+  --rim: inherit;
+  --facet: inherit;
+  --high: inherit;
+  --orange: inherit;
+  color: var(--inktext);
+}
+:root:not(.dark) .screen-scroll[data-scrolled] header {
+  background: #f6faffef;
+  box-shadow: 0 6px 15px #2e445a09;
+}
+:root:not(.dark) .screen nav {
+  border-color: var(--rim);
+}
+:root:not(.dark) .brand .fold-mark {
+  filter: none;
+}
+:root:not(.dark) .brand .fold-mark path:nth-child(1) {
+  fill: #7798d1;
+}
+:root:not(.dark) .brand .fold-mark path:nth-child(2),
+:root:not(.dark) .brand .fold-mark path:nth-child(3) {
+  fill: #4063a0;
+}
+:root:not(.dark) .brand .fold-mark path:nth-child(4) {
+  fill: #213c70;
+}
+:root:not(.dark) .brand .fold-mark path:last-child {
+  stroke: white;
+}
+:root:not(.dark) .screen .hero h1 {
+  color: #111e34;
+}
+:root:not(.dark)
+  .screen
+  :is(.eyebrow, .title-line button, .undo button, .privacy, footer) {
+  color: var(--soft);
+}
+:root:not(.dark) .index-glyph {
+  background: #4569ad;
+  box-shadow: 0 0 0 4px #608fea19;
+}
+:root:not(.dark) .hero .hero-actions .btn {
+  color: var(--inktext);
+  background: #ffffffa3;
+  border-color: #667c9d38;
+  box-shadow:
+    0 2px 5px #243b5a09,
+    inset 0 1px 0 white;
+  font-weight: 500;
+}
+:root:not(.dark) .hero .hero-actions .btn:hover {
+  background: white;
+  border-color: #8599b9;
+}
+:root:not(.dark) .screen .tools {
+  background: linear-gradient(110deg, #ffffffcb, #ffffff94);
+  border-color: #ffffffed;
+  box-shadow:
+    0 5px 16px #273d620a,
+    inset 0 1px 0 white;
+}
+:root:not(.dark) .screen .tools b {
+  background: #dfe9f7;
+  color: #304b78;
+}
+:root:not(.dark) .screen nav .btn.blue,
+:root:not(.dark) .screen .tools .btn {
+  background: #192b47;
+  color: white;
+  box-shadow:
+    0 3px 9px #1f355726,
+    inset 0 1px 1px #ffffff3d;
+}
+:root:not(.dark) .screen nav .btn.blue:hover,
+:root:not(.dark) .screen .tools .btn:hover {
+  background: #2e4971;
+}
+:root:not(.dark) .workspace .card {
+  background: linear-gradient(135deg, #fffffff0, #f9fcffda);
+  border-color: #fffffff2;
+  box-shadow:
+    0 10px 28px -14px #1d345522,
+    inset 0 1px 1px white;
+}
+:root:not(.dark) .screen .privacy button:hover {
+  color: var(--inktext);
+}
+:root:not(.dark) .finish-picker {
+  background: #ffffff9c;
+  border-color: #ffffffdd;
+  box-shadow: 0 3px 10px #2f4a6e1c;
+}
+:root:not(.dark) .finish-picker button[aria-pressed="true"]:before {
+  outline-color: #344c75;
+}
+:root:not(.dark) .model .desk-shadow {
+  background: #25396047;
+}
+:root:not(.dark) .screen button:focus-visible {
+  outline-color: #31528e;
+}
+@media (max-width: 900px) {
+  :root:not(.dark) .screen {
+    background: linear-gradient(125deg, #ffffffa8, #eef5ffc7);
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root:not(.dark) .screen {
+    background: #e7eff9;
+    backdrop-filter: none;
+  }
+  :root:not(.dark) .screen :is(.card, .tools) {
+    background: white;
+  }
+}

@@ -1,0 +1,451 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+@font-face {
+  font-family: Geist;
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+  src: url("@fontsource-variable/geist/files/geist-latin-wght-normal.woff2")
+    format("woff2");
+}
+@font-face {
+  font-family: Newsreader;
+  font-style: normal;
+  font-weight: 200 800;
+  font-display: swap;
+  src: url("@fontsource-variable/newsreader/files/newsreader-latin-standard-normal.woff2")
+    format("woff2");
+}
+:root {
+  --paper: #f6f5f1;
+  --sheet: #fffefa;
+  --glass: rgb(255 255 253 / 85%);
+  --facet: #f7f6f3;
+  --edge: #e3e1da;
+  --rim: #d9d7d0;
+  --inktext: #24231f;
+  --gray: #6d6a62;
+  --soft: #56544e;
+  --blue: #b43c0c;
+  --orange: #f65c21;
+  --high: #ffeddf;
+  --shadow: 0 2px 3px #39281205, 0 7px 20px -14px #39281224;
+  --ease: cubic-bezier(0.19, 0.83, 0.2, 1);
+  --serif: Newsreader, Georgia, serif;
+  --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
+  font:
+    400 15px/1.5 Geist,
+    "Segoe UI",
+    sans-serif;
+  letter-spacing: -0.013em;
+  -webkit-font-smoothing: antialiased;
+  font-synthesis: none;
+  color: var(--inktext);
+  background: var(--paper);
+  accent-color: var(--blue);
+  scrollbar-gutter: stable;
+}
+:root.dark {
+  color-scheme: dark;
+  --paper: #171716;
+  --sheet: #242423;
+  --glass: rgb(37 37 35 / 90%);
+  --facet: #2e2e2b;
+  --edge: #3a3936;
+  --rim: #4c4a46;
+  --inktext: #f8f4e9;
+  --gray: #b4b0a8;
+  --soft: #cfcbc2;
+  --blue: #ff976c;
+  --orange: #ff753f;
+  --high: #492d22;
+  --shadow: 0 2px 5px #0001, 0 10px 30px -15px #0004;
+}
+body {
+  margin: 0;
+}
+#root {
+  min-height: 100vh;
+}
+button,
+select,
+summary {
+  cursor: pointer;
+}
+button,
+a.btn {
+  transition:
+    color 0.2s,
+    background 0.2s,
+    transform 0.32s var(--ease),
+    box-shadow 0.25s,
+    border-color 0.2s;
+}
+button:active:not(:disabled) {
+  transform: scale(0.97);
+}
+button:disabled {
+  opacity: 0.54;
+  cursor: not-allowed;
+}
+:focus-visible {
+  outline: 2px solid var(--blue);
+  outline-offset: 3px;
+}
+::selection {
+  color: var(--inktext);
+  background: var(--high);
+}
+svg.lucide {
+  flex: none;
+  stroke-width: 1.75;
+}
+.row,
+nav,
+.brand,
+.btn,
+h2,
+h3,
+.edit,
+.saved,
+.tile,
+.privacy,
+.legend,
+.follow button,
+.detail button,
+.toast,
+.undo,
+.undo button,
+.samplebtn,
+.filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.row,
+.undo,
+.samplebtn {
+  justify-content: space-between;
+}
+.btn,
+.tools button.btn {
+  padding: 9px 14px;
+  font-size: 13px;
+  font-weight: 550;
+  line-height: 1.3;
+  letter-spacing: -0.015em;
+  border: 1px solid var(--rim);
+  border-radius: 9px;
+  background: var(--glass);
+  min-height: 38px;
+  justify-content: center;
+  box-shadow: 0 1px 2px #29140009;
+  color: var(--inktext);
+}
+.btn svg,
+.saved svg,
+.follow button svg,
+.detail button svg,
+.edit svg,
+.undo svg,
+.toast svg,
+.tabs svg {
+  width: 16px;
+  height: 16px;
+}
+.btn:hover,
+.samplebtn:hover {
+  background: var(--facet);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow);
+}
+.btn.blue {
+  color: var(--paper);
+  background: var(--inktext);
+  border-color: transparent;
+  box-shadow:
+    inset 0 1px 0 #ffffff3a,
+    0 2px 4px #1e150617;
+}
+.btn.blue:hover {
+  background: var(--soft);
+  box-shadow: 0 3px 10px #29140029;
+}
+.btn.blue svg {
+  stroke-width: 2.1;
+}
+.blue {
+  color: var(--blue);
+}
+.card,
+dialog,
+dialog.account-box,
+:root dialog.account-box,
+:root.dark dialog.account-box {
+  background: var(--glass);
+  color: var(--inktext);
+  border: 1px solid var(--edge);
+  border-radius: 15px;
+  box-shadow: var(--shadow);
+  backdrop-filter: blur(18px);
+}
+h2,
+h3 {
+  font-weight: 610;
+  letter-spacing: -0.035em;
+  line-height: 1.3;
+}
+h2 {
+  font-size: 18px;
+}
+h3 {
+  font-size: 16px;
+}
+h4 {
+  font: 500 11px/1.3 var(--mono);
+  text-transform: uppercase;
+  color: var(--gray);
+  letter-spacing: 0.07em;
+  margin: 18px 0 8px;
+}
+.privacy,
+.legend,
+.hint,
+small,
+.filter,
+.saved {
+  font-size: 12px;
+  color: var(--gray);
+  font-weight: 450;
+}
+.edit,
+.detail button,
+.follow button,
+.undo {
+  font-size: 13px;
+  font-weight: 560;
+  color: var(--soft);
+}
+.edit:hover,
+.detail button:hover,
+.follow button:hover,
+.privacy button:hover,
+.undo button:hover {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+dialog,
+dialog.account-box,
+:root dialog.account-box,
+:root.dark dialog.account-box {
+  margin: auto;
+  padding: 26px;
+  width: min(545px, 94%);
+  max-height: 88dvh;
+  background: var(--sheet);
+  box-shadow:
+    0 30px 120px #140d0138,
+    0 4px 14px #140d011c;
+  overscroll-behavior: contain;
+}
+:root dialog.account-box,
+:root.dark dialog.account-box {
+  width: min(425px, 94%);
+}
+dialog::backdrop {
+  background: #211c155c;
+  backdrop-filter: blur(7px);
+}
+.dark dialog::backdrop {
+  background: #0008;
+}
+dialog p {
+  margin: 14px 0;
+  color: var(--soft);
+  font-size: 14px;
+}
+dialog h2 {
+  font-family: var(--serif);
+  font-size: 29px;
+  font-weight: 510;
+  padding-top: 5px;
+  letter-spacing: -0.04em;
+}
+dialog .row > button[aria-label^="Close"] {
+  display: grid;
+  place-items: center;
+  width: 32px;
+  height: 32px;
+  border: 1px solid var(--edge);
+  border-radius: 50%;
+  color: var(--gray);
+  flex: none;
+}
+dialog .row > button[aria-label^="Close"] svg {
+  width: 16px;
+  height: 16px;
+}
+dialog .row > button[aria-label^="Close"]:hover {
+  color: var(--inktext);
+  background: var(--facet);
+  transform: rotate(10deg);
+}
+textarea,
+pre,
+.field input,
+.tool-field input,
+.tool-field textarea,
+.tool-field select,
+.search-tools input,
+.search-tools select,
+.account-box input {
+  width: 100%;
+  padding: 12px;
+  font-size: 14px;
+  font-weight: 430;
+  line-height: 1.6;
+  border: 1px solid var(--rim);
+  background: var(--facet);
+  border-radius: 8px;
+  resize: vertical;
+  transition:
+    box-shadow 0.2s,
+    border-color 0.2s,
+    background 0.2s;
+}
+textarea:focus,
+input:not([type="checkbox"]):focus,
+select:focus {
+  outline: none;
+  border-color: var(--blue);
+  box-shadow: 0 0 0 3px var(--high);
+  background: var(--sheet);
+}
+pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  max-height: 46vh;
+  overflow: auto;
+}
+select,
+option {
+  color: var(--inktext);
+  background: var(--sheet);
+}
+.field {
+  display: block;
+  font-size: 14px;
+  font-weight: 600;
+  margin-top: 16px;
+}
+.field textarea,
+.field input {
+  margin-top: 7px;
+}
+.samplebtn {
+  width: 100%;
+  border-top: 1px solid var(--edge);
+  padding: 15px 4px;
+  font-weight: 550;
+  text-align: left;
+}
+.line {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 13px;
+}
+.line textarea {
+  flex: 1;
+  min-width: 0;
+}
+.line select {
+  padding: 5px 3px;
+  border: 1px solid var(--edge);
+  border-radius: 6px;
+  font-size: 13px;
+}
+.line button {
+  padding: 5px;
+  color: var(--gray);
+}
+.line button:hover {
+  color: var(--blue);
+  background: var(--high);
+  border-radius: 5px;
+}
+.line svg {
+  width: 17px;
+}
+.line input {
+  width: 18px;
+  height: 18px;
+  accent-color: var(--blue);
+}
+.line .line-through {
+  color: var(--gray);
+}
+.toast {
+  position: fixed;
+  bottom: 24px;
+  left: 50%;
+  translate: -50%;
+  background: var(--inktext);
+  color: var(--paper);
+  border-radius: 10px;
+  padding: 14px 20px;
+  font-size: 14px;
+  z-index: 5;
+  min-width: 215px;
+  box-shadow: var(--shadow);
+}
+.undo {
+  margin: 0 0 14px;
+  justify-content: flex-end;
+}
+.undo button {
+  padding: 5px;
+}
+footer {
+  text-align: center;
+  font-size: 12px;
+  color: var(--gray);
+  padding: 35px 0;
+}
+@media (max-width: 620px) {
+  dialog,
+  dialog.account-box,
+  :root dialog.account-box,
+  :root.dark dialog.account-box {
+    padding: 17px;
+  }
+  dialog h2 {
+    font-size: 25px;
+  }
+  .btn {
+    font-size: 12px;
+    padding: 8px 10px;
+    gap: 5px;
+    min-height: 36px;
+  }
+  .line {
+    gap: 5px;
+  }
+  .line textarea {
+    padding: 8px;
+  }
+  .toast {
+    min-width: 75%;
+  }
+}
+@media (prefers-reduced-transparency: reduce) {
+  :root .card,
+  :root header,
+  :root dialog {
+    background: var(--sheet);
+    backdrop-filter: none;
+  }
+}

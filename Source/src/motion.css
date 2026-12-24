@@ -1,0 +1,375 @@
+/* Motion cues follow the part of the document that changed. */
+@keyframes settle-in {
+  from {
+    opacity: 0;
+    transform: translateY(11px);
+  }
+}
+@keyframes paper-in {
+  from {
+    opacity: 0;
+    transform: perspective(900px) translateY(10px) rotateX(-7deg);
+  }
+}
+@keyframes ink-in {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+
+@keyframes scale-in {
+  from {
+    opacity: 0;
+    scale: 0.83;
+  }
+}
+@keyframes dialog-in {
+  from {
+    opacity: 0;
+    transform: perspective(1000px) translateY(24px) rotateX(6deg) scale(0.97);
+  }
+}
+@keyframes fade-in {
+  from {
+    opacity: 0;
+  }
+}
+@keyframes grow {
+  from {
+    scale: 0 1;
+  }
+}
+@keyframes slide-in {
+  from {
+    opacity: 0;
+    translate: 18px 0;
+  }
+}
+@keyframes lift {
+  from {
+    opacity: 0;
+    translate: 0 9px;
+  }
+}
+@keyframes pulse {
+  from {
+    box-shadow: 0 0 0 3px var(--edge);
+  }
+}
+@keyframes press {
+  0% {
+    scale: 0.75;
+    rotate: -7deg;
+  }
+  45% {
+    scale: 1.22;
+    rotate: 6deg;
+  }
+  100% {
+    scale: 1;
+    rotate: 0deg;
+  }
+}
+@keyframes unfold {
+  from {
+    opacity: 0;
+    transform: perspective(800px) rotateX(-18deg) translateY(-4px);
+  }
+}
+@keyframes tap {
+  40% {
+    transform: rotate(-13deg) translateY(-2px);
+  }
+}
+@keyframes scroll-paper {
+  from {
+    opacity: 0;
+    transform: translateY(15px) rotate(-0.7deg);
+  }
+}
+@keyframes compare-in {
+  from {
+    opacity: 0;
+    translate: var(--side, 10px) 0;
+  }
+}
+@keyframes scan {
+  from {
+    opacity: 0;
+    transform: translate(-3px, 0) scale(0.99);
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .hero-copy .eyebrow,
+  h1,
+  .hero-actions,
+  .tools,
+  .source,
+  .follow,
+  .panel,
+  .toast {
+    animation: settle-in 0.65s var(--ease) backwards;
+  }
+  h1 {
+    animation-delay: 0.04s;
+  }
+  .hero-actions {
+    animation-delay: 0.09s;
+  }
+  .tools {
+    animation-delay: 0.1s;
+  }
+  .source {
+    animation-delay: 0.14s;
+  }
+  .panel {
+    animation-delay: 0.17s;
+  }
+  .follow {
+    animation-delay: 0.25s;
+  }
+  .annotation-key {
+    animation: ink-in 0.23s var(--ease);
+  }
+  .source .pulse {
+    animation: pulse 0.5s;
+  }
+  .tabs button[aria-pressed="true"] svg {
+    animation: press 0.42s var(--ease);
+  }
+  .tabs button:hover svg,
+  .btn:hover svg,
+  .tools button:not(.readiness):hover svg,
+  .theme:hover svg,
+  .title-line button:hover svg {
+    animation: tap 0.38s var(--ease);
+  }
+  .stat span,
+  .overview strong {
+    animation: lift 0.4s var(--ease) backwards;
+  }
+  .stat > i i,
+  .tasks-track i,
+  .scorebar progress,
+  .percent progress {
+    animation: grow 0.75s var(--ease) 0.18s backwards;
+    transform-origin: left;
+  }
+  .stat svg {
+    animation: scale-in 0.55s var(--ease) backwards;
+  }
+  .content[data-view="Scope audit"] {
+    animation: scan 0.36s var(--ease);
+  }
+  .content[data-view="Draft brief"] {
+    animation: scroll-paper 0.48s var(--ease);
+  }
+  .content[data-view="Checklist"] {
+    animation: ink-in 0.34s var(--ease);
+  }
+  .content[data-view="Questions"] {
+    animation: slide-in 0.42s var(--ease);
+  }
+  .content .field,
+  .finding,
+  .line,
+  .samplebtn,
+  .project-item,
+  .risk,
+  .decision,
+  .overview > div,
+  .tool-body > section,
+  .tool-body > .tool-field,
+  .account-box form > label {
+    animation: settle-in 0.43s var(--ease) var(--lag, 0s) backwards;
+  }
+  .content .field {
+    animation-name: paper-in;
+    transform-origin: top;
+  }
+  .finding,
+  .decision,
+  .risk {
+    animation-name: ink-in;
+  }
+  .content[data-view="Questions"] .line {
+    animation-name: slide-in;
+  }
+  :is(.content, .findings, dialog, .tool-body, .overview, dialog form)
+    > :nth-child(2) {
+    --lag: 38ms;
+  }
+  :is(.content, .findings, dialog, .tool-body, .overview, dialog form)
+    > :nth-child(3) {
+    --lag: 76ms;
+  }
+  :is(.content, .findings, dialog, .tool-body, dialog form) > :nth-child(4) {
+    --lag: 114ms;
+  }
+  :is(.content, .findings, dialog, .tool-body, dialog form) > :nth-child(5) {
+    --lag: 152ms;
+  }
+  :is(.content, .findings, dialog, .tool-body, dialog form) > :nth-child(6) {
+    --lag: 190ms;
+  }
+  :is(.content, .findings, dialog, .tool-body, dialog form)
+    > :nth-child(n + 7) {
+    --lag: 215ms;
+  }
+  .detail {
+    animation: unfold 0.36s var(--ease);
+    transform-origin: top;
+  }
+  .chosen .status,
+  .line input:checked,
+  .attest input:checked {
+    animation: press 0.34s var(--ease);
+  }
+  .tag {
+    transition: transform 0.29s var(--ease);
+  }
+  .finding:hover .tag {
+    transform: translateX(-3px);
+  }
+  dialog[open],
+  dialog.account-box[open] {
+    animation: dialog-in 0.41s var(--ease) backwards;
+  }
+  dialog[open]::backdrop {
+    animation: fade-in 0.28s ease-out;
+  }
+  dialog[open] h2 {
+    animation: ink-in 0.32s var(--ease);
+  }
+  dialog[open] textarea[aria-label="Client message"],
+  .project-form,
+  .tool-body {
+    animation: paper-in 0.49s var(--ease) backwards;
+  }
+  .sides span:first-child {
+    --side: -10px;
+  }
+  .sides span {
+    animation: compare-in 0.5s var(--ease) backwards;
+  }
+  .project-item:hover button:first-child {
+    transform: translateX(3px);
+  }
+  .follow button svg {
+    transition: transform 0.3s var(--ease);
+  }
+  .follow button:hover svg {
+    transform: translateX(4px);
+  }
+}
+@keyframes float-sheet {
+  from {
+    translate: 0 -13px;
+    rotate: 12deg;
+    opacity: 0;
+  }
+}
+@keyframes open-file {
+  from {
+    rotate: x -62deg;
+  }
+  to {
+    rotate: x 0deg;
+  }
+}
+@keyframes imprint {
+  from {
+    scale: 1.32;
+    opacity: 0;
+  }
+  60% {
+    scale: 0.89;
+    opacity: 1;
+  }
+}
+@keyframes tick {
+  from {
+    stroke-dashoffset: 1;
+  }
+}
+@keyframes swing {
+  from {
+    rotate: -68deg;
+  }
+  to {
+    rotate: 0deg;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .prop .prop-page {
+    animation: float-sheet 0.69s var(--ease) backwards;
+  }
+  .prop .prop-face {
+    animation: open-file 0.59s var(--ease) backwards;
+    transform-origin: bottom;
+  }
+  .prop-seal .prop-face {
+    animation: imprint 0.61s var(--ease);
+    transform-origin: center;
+  }
+  .prop-tick path {
+    stroke-dasharray: 1;
+    animation: tick 0.6s var(--ease) 0.3s backwards;
+  }
+  .prop-clock svg,
+  .prop-gauge svg {
+    animation: swing 0.7s var(--ease) backwards;
+  }
+  .prop-key .prop-page {
+    animation: float-sheet 0.56s var(--ease) backwards;
+  }
+  .comparison > div {
+    animation: compare-in 0.57s var(--ease) backwards;
+  }
+  .comparison > div:first-child {
+    --side: -15px;
+  }
+  details[open] > :not(summary) {
+    animation: unfold 0.38s var(--ease);
+  }
+  .tool-body details {
+    animation: ink-in 0.47s var(--ease) var(--lag, 0s) backwards;
+  }
+}
+:root[data-still] *,
+:root[data-still] *::before,
+:root[data-still] *::after,
+:root[data-still] *::backdrop {
+  animation: none !important;
+  transition: none !important;
+  scroll-behavior: auto !important;
+}
+:root[data-still] .folio {
+  transform: rotateX(-37deg) rotateY(12deg) rotateZ(-12deg);
+}
+:root[data-still] .desk:hover .folder-front {
+  transform: translateZ(23px) rotateX(-8deg);
+}
+:root[data-still] .desk:hover .page-b {
+  transform: translate3d(-8px, -10px, 9px) rotateZ(-4deg);
+}
+:root[data-still] .desk:hover .page-c {
+  transform: translate3d(2px, -14px, 15px) rotateZ(4deg);
+}
+:root[data-still] .desk:hover .page-d {
+  transform: translate3d(-1px, -12px, 20px) rotateZ(-1deg);
+}
+:root[data-still] .desk:hover .pencil {
+  translate: none;
+}
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after,
+  *::backdrop {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

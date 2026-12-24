@@ -1,0 +1,6 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="135" height="135">
+<filter id="n" color-interpolation-filters="sRGB">
+<feTurbulence type="fractalNoise" baseFrequency=".73" numOctaves="3" stitchTiles="stitch"/>
+<feColorMatrix type="saturate" values="0"/>
+</filter><path d="M0 0H135V135H0Z" filter="url(#n)" opacity=".46"/>
+</svg>

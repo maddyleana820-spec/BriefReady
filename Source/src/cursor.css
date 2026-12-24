@@ -1,0 +1,39 @@
+.pointer-trail {
+  position: fixed;
+  top: 0;
+  left: 0;
+  width: 320px;
+  height: 320px;
+  pointer-events: none;
+  z-index: 9999;
+}
+@media (any-pointer: fine) and (forced-colors: none) {
+  :root {
+    --pointer: url("./aurora-pointer.svg") 1 1;
+  }
+  :root.dark {
+    --pointer: url("./ink-pointer.svg") 1 1;
+  }
+  body,
+  dialog {
+    cursor: var(--pointer), auto;
+  }
+  button,
+  a,
+  summary,
+  input[type="checkbox"],
+  select,
+  .cite {
+    cursor: var(--pointer), pointer;
+  }
+  button:disabled {
+    cursor: not-allowed;
+  }
+  textarea,
+  input:not([type="checkbox"]),
+  pre,
+  [contenteditable="true"] {
+    cursor: text;
+  }
+}
+

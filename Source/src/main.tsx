@@ -1,0 +1,1160 @@
+import { scenario } from "./projects";
+import {
+  migrate,
+  create,
+  revise,
+  review,
+  report,
+  type Preset,
+  type Book,
+  type Project,
+} from "./projects";
+import {
+  Toolbar,
+  ToolBody,
+  Presets,
+  Dashboard,
+  tools,
+  PDFButton,
+} from "./Tools";
+import { Account, current, api, type Session } from "./Account";
+import { Intro, canPlayIntro } from "./Intro";
+import { Cursor } from "./Cursor";
+import { Desk, FoldMark, TabRule } from "./Desk";
+import { MotionChoice, Stationery } from "./Stationery";
+import { Theme } from "./Theme";
+import licenses from "../THIRD-PARTY.txt?raw";
+import { useState, useEffect, useRef, Fragment, useCallback } from "react";
+import { createRoot } from "react-dom/client";
+import {
+  ArrowRight,
+  Check,
+  CheckCircle2,
+  ChevronDown,
+  ChevronRight,
+  CircleHelp,
+  ClipboardCheck,
+  HardDrive,
+  Copy,
+  Download,
+  FileText,
+  HelpCircle,
+  Layers,
+  Link2,
+  LockKeyhole,
+  Eye,
+  EyeOff,
+  Reply,
+  MessagesSquare,
+  MinusCircle,
+  PenLine,
+  Plus,
+  ScanText,
+  ArrowDown,
+  Trash2,
+  Undo2,
+  X,
+  ListFilter,
+} from "lucide-react";
+import { samples, statuses } from "./analyze";
+import {
+  build,
+  format,
+  tabs,
+  tones,
+  type Review,
+  type Tab,
+  type Line,
+} from "./model";
+
+import "./style.css";
+import "./studio.css";
+import "./desk.css";
+import "./stationery.css";
+import "./cinema.css";
+import "./daylight.css";
+import "./intro.css";
+import "./motion.css";
+try {
+  if (localStorage.getItem("briefready.reduceMotion") === "true")
+    document.documentElement.setAttribute("data-still", "");
+} catch {}
+import "./cursor.css";
+const icons = [ScanText, FileText, ClipboardCheck, MessagesSquare];
+const badges = {
+  Confirmed: CheckCircle2,
+  Unclear: CircleHelp,
+  Missing: MinusCircle,
+};
+const storage = "briefready.workspace.2";
+const blank = () => build([]);
+function restore(): Review {
+  try {
+    const saved = localStorage.getItem(storage);
+    if (saved) return JSON.parse(saved);
+  } catch {}
+  return build([Object.values(samples)[0]]);
+}
+function App({ session }: { session: Session }) {
+  const [opening, setOpening] = useState(canPlayIntro);
+  const finishIntro = useCallback(() => setOpening(false), []);
+  const [book, store] = useState<Book>(() =>
+    migrate(session.name ? session.review : restore()),
+  );
+  const [previous, undo] = useState<Project | null>(null);
+  const [preset, choose] = useState<Preset>("General");
+  const [title, rename] = useState("");
+  const p = book.projects.find((x) => x.id === book.active) || create(blank());
+  const s = p.review;
+  const payload = { messages: s.messages, library: book };
+  function put(next: Project) {
+    store({
+      active: next.id,
+      projects: [
+        next,
+        ...book.projects.filter(
+          (x) => x.id !== next.id && x.review.messages.length,
+        ),
+      ],
+    });
+  }
+  function set(next: Review) {
+    undo(null);
+    put(revise(p, next));
+  }
+  function change(next: Book) {
+    store(next);
+    undo(null);
+    switchTab(tabs[0]);
+    dialog("");
+    write("");
+    document.getElementById("screen-scroll")?.scrollTo({ top: 0 });
+  }
+  function commit(next: Project) {
+    put(next);
+    undo(null);
+    switchTab(tabs[0]);
+    dialog("");
+    write("");
+    toast(next.approval ? "Approval recorded" : "Version saved");
+  }
+  const [annotated, setAnnotated] = useState(false);
+  const [tab, view] = useState<Tab>(tabs[0]),
+    [filter, select] = useState("All");
+  const [action, dialog] = useState(""),
+    [text, write] = useState(""),
+    [tone, style] = useState(tones[0]);
+  const [local, saved] = useState(true),
+    [note, toast] = useState(""),
+    [selected, pick] = useState(-1);
+  const ref = useRef<HTMLDialogElement>(null);
+  const raw = s.messages.join("\n\n"),
+    sample = Object.keys(samples).find(
+      (_, i) => Object.values(samples)[i] === s.messages[0],
+    );
+  const active = s.rows.filter((r) => !r.resolved),
+    open = active.filter((r) => r.status !== "Confirmed");
+  const total = active.length;
+  const alerts = report(p);
+  const project = s.title || sample || "Untitled project";
+  const selectedQuestions = s.questions.filter(
+    (q) => q.checked && q.text.trim(),
+  ).length;
+  const saving = useRef(Promise.resolve());
+  const [writing, setWriting] = useState(false);
+  function flush() {
+    if (!session.name) return Promise.resolve();
+    setWriting(true);
+    const job = saving.current
+      .catch(() => {})
+      .then(async () => {
+        await api("save", { name: session.name, review: payload });
+      });
+    saving.current = job;
+    job.then(
+      () => {
+        if (saving.current === job) {
+          saved(true);
+          setWriting(false);
+        }
+      },
+      () => {
+        if (saving.current === job) {
+          saved(false);
+          setWriting(false);
+        }
+      },
+    );
+    return job;
+  }
+  useEffect(() => {
+    if (session.name) {
+      setWriting(true);
+      const id = setTimeout(() => {
+        void flush();
+      }, 180);
+      return () => clearTimeout(id);
+    }
+    try {
+      localStorage.setItem(storage, JSON.stringify(payload));
+      saved(true);
+    } catch {
+      saved(false);
+    }
+  }, [book]);
+  useEffect(() => {
+    if (action) ref.current?.showModal();
+    else ref.current?.close();
+  }, [action]);
+  useEffect(() => {
+    const t = setTimeout(() => toast(""), 3400);
+    return () => clearTimeout(t);
+  }, [note]);
+  function switchTab(t: Tab) {
+    view(t);
+    pick(-1);
+    select("All");
+  }
+  function load(next: Review) {
+    if (!next.messages.length) {
+      change({ active: "", projects: [] });
+      return;
+    }
+    const fresh = action === "New review" || action === "Load sample";
+    undo(!fresh && raw ? p : null);
+    if (fresh) {
+      put(create(next, action === "Load sample" ? "General" : preset));
+    } else {
+      next.title = s.title;
+      put(
+        revise(
+          p,
+          next,
+          action === "Add client reply"
+            ? "Before client reply"
+            : action === "Edit request"
+              ? "Before request edit"
+              : "Before status change",
+        ),
+      );
+    }
+    switchTab(tabs[0]);
+    dialog("");
+    write("");
+    document.getElementById("screen-scroll")?.scrollTo({ top: 0 });
+  }
+  function submit() {
+    if (!text.trim()) return;
+    const reply = action === "Add client reply";
+    const next = review(
+      reply ? [...s.messages, text] : [text],
+      action === "New review" ? preset : p.preset,
+      action === "New review" ? title.trim() : s.title,
+    );
+    if (reply || action === "Edit request") next.title = s.title;
+    load(next);
+    toast(
+      reply
+        ? "Reply reviewed · " +
+            open.length +
+            " → " +
+            next.rows.filter((r) => !r.resolved && r.status !== "Confirmed")
+              .length +
+            " open points"
+        : "Review ready",
+    );
+  }
+  function start(title: string, v = "") {
+    if (title === "New review") {
+      choose("General");
+      rename("");
+    }
+    write(v);
+    dialog(title);
+  }
+  function locate(i: number, reverse = false) {
+    if (reverse) {
+      view(tabs[0]);
+      select("All");
+    }
+    pick(i);
+    requestAnimationFrame(() =>
+      requestAnimationFrame(() => {
+        const el = document.getElementById((reverse ? "row" : "cite") + i);
+        if (!el) return;
+        const { top, bottom } = el.getBoundingClientRect();
+        if (
+          top < 70 ||
+          bottom > innerHeight ||
+          el.closest(".original")?.scrollHeight! > 350
+        )
+          el.scrollIntoView({
+            block: "center",
+            behavior:
+              document.documentElement.hasAttribute("data-still") ||
+              matchMedia("(prefers-reduced-motion:reduce)").matches
+                ? "instant"
+                : "smooth",
+          });
+      }),
+    );
+  }
+  function output(t?: Tab) {
+    const value = format(s, tone, t);
+    return (
+      <>
+        <div className="output-actions flex gap-2 flex-wrap items-center my-4">
+          <select
+            aria-label="Format"
+            className="btn mr-auto"
+            value={tone}
+            onChange={(e) => style(e.target.value)}
+          >
+            {tones.map((v) => (
+              <option key={v}>{v}</option>
+            ))}
+          </select>
+          <button
+            className="btn"
+            disabled={!value}
+            onClick={() => {
+              const a = document.createElement("a");
+              a.href = URL.createObjectURL(
+                new Blob([value], { type: "text/plain" }),
+              );
+              a.download =
+                "BriefReady-" +
+                (t || "Review") +
+                (tone === tones[2] ? ".md" : ".txt");
+              a.click();
+              setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+            }}
+          >
+            <Download />
+            Download
+          </button>
+          <button
+            className="btn blue"
+            disabled={!value}
+            onClick={async () => {
+              try {
+                await navigator.clipboard.writeText(value);
+                dialog("");
+                toast("Copied to clipboard");
+              } catch {
+                start("Copy manually", value);
+              }
+            }}
+          >
+            <Copy />
+            Copy{!t ? " all" : ""}
+          </button>
+        </div>
+        {!t && <pre>{value}</pre>}
+      </>
+    );
+  }
+  function original(message: string, n: number) {
+    const offset = s.messages.slice(0, n).reduce((a, v) => a + v.length + 2, 0);
+    let pos = 0;
+    return (
+      <div key={n}>
+        {n > 0 && <h4>Client reply {n}</h4>}
+        {s.rows
+          .map((r, i) => ({ ...r, i }))
+          .filter(
+            (r) => r.quote && r.a >= offset && r.a < offset + message.length,
+          )
+          .sort((a, b) => a.a - b.a)
+          .map((r) => {
+            const before = message.slice(pos, r.a - offset);
+            pos = r.b - offset;
+            return (
+              <Fragment key={r.i}>
+                {before}
+                <span
+                  role="button"
+                  tabIndex={0}
+                  title={r.status + " · " + r.label}
+                  aria-description={r.status + " · " + r.label}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" || e.key === " ") {
+                      e.preventDefault();
+                      if (!e.repeat) locate(r.i, true);
+                    }
+                  }}
+                  id={"cite" + r.i}
+                  className={
+                    "cite " + r.status + (r.i === selected ? " pulse" : "")
+                  }
+                  onClick={() => locate(r.i, true)}
+                >
+                  {r.quote}
+                </span>
+              </Fragment>
+            );
+          })}
+        {message.slice(pos)}
+      </div>
+    );
+  }
+  function editor(isQ: boolean) {
+    const key = isQ ? "questions" : "list";
+    const items = s[key];
+    function update(next: Line[]) {
+      set({ ...s, [key]: next, dirty: true });
+    }
+    return (
+      <>
+        <p className="hint">
+          {isQ
+            ? "P1 before quoting · P2 before kickoff · P3 before launch. Only checked questions are exported."
+            : "Verify unresolved items before starting."}
+        </p>
+        {!isQ && (
+          <div className="tasks-track" aria-hidden="true">
+            <i
+              style={{
+                transform:
+                  "scaleX(" +
+                  items.filter((x) => x.checked).length /
+                    Math.max(1, items.length) +
+                  ")",
+              }}
+            />
+          </div>
+        )}
+        {items.map((x, i) => {
+          const change = (patch: Partial<Line>) =>
+            update(items.map((y, j) => (i === j ? { ...y, ...patch } : y)));
+          return (
+            <div className="line" key={i}>
+              <input
+                aria-label={"Toggle item " + (i + 1)}
+                type="checkbox"
+                checked={x.checked}
+                onChange={() => change({ checked: !x.checked })}
+              />
+              {isQ && (
+                <select
+                  aria-label="Priority"
+                  value={x.p}
+                  onChange={(e) => change({ p: Number(e.target.value) })}
+                >
+                  {[1, 2, 3].map((p) => (
+                    <option key={p} value={p}>
+                      P{p}
+                    </option>
+                  ))}
+                </select>
+              )}
+              <textarea
+                aria-label={"Item " + (i + 1)}
+                className={
+                  x.checked && !isQ ? "line-through text-slate-500" : ""
+                }
+                rows={2}
+                value={x.text}
+                onChange={(e) => change({ text: e.target.value })}
+              />
+              <button
+                aria-label="Remove item"
+                onClick={() => update(items.filter((_, j) => j !== i))}
+              >
+                <Trash2 />
+              </button>
+            </div>
+          );
+        })}
+        <button
+          className="btn mt-4"
+          onClick={() => update([...items, { text: "", checked: isQ, p: 2 }])}
+        >
+          <Plus />
+          Add {isQ ? "question" : "item"}
+        </button>
+      </>
+    );
+  }
+  const audit = (
+    <>
+      <div className="stats">
+        {statuses.map((k) => {
+          const Icon = badges[k];
+          const count = active.filter((r) => r.status === k).length;
+          return (
+            <button
+              key={k}
+              aria-pressed={filter === k}
+              className={"stat " + k}
+              onClick={() => {
+                select(filter === k ? "All" : k);
+                pick(-1);
+              }}
+            >
+              <Icon />
+              <span key={count}>{count}</span>
+              <b>{k}</b>
+              <i aria-hidden="true">
+                <i
+                  style={{
+                    transform: "scaleX(" + count / Math.max(1, total) + ")",
+                  }}
+                />
+              </i>
+            </button>
+          );
+        })}
+      </div>
+      {(alerts.additions.length > 0 || alerts.conflicts.length > 0) && (
+        <button className="warning" onClick={() => start(tools[2])}>
+          {alerts.additions.length} possible scope additions ·{" "}
+          {alerts.conflicts.length} possible conflicts <ArrowRight size={16} />
+        </button>
+      )}
+      <div className="row my-5">
+        <h3>
+          {filter === "All" ? "All findings" : filter + " findings"}{" "}
+          <small>
+            {filter === "All"
+              ? total
+              : active.filter((r) => r.status === filter).length}
+          </small>
+        </h3>
+        <label className="filter">
+          <ListFilter size={16} />
+          <select
+            aria-label="Filter findings"
+            value={filter}
+            onChange={(e) => select(e.target.value)}
+          >
+            {["All", ...statuses].map((k) => (
+              <option key={k} value={k}>
+                {k === "All" ? "All statuses" : k}
+              </option>
+            ))}
+          </select>
+        </label>
+      </div>
+      <div key={filter} className="findings">
+        {s.rows.map((r, i) => {
+          if (r.resolved || (filter !== "All" && filter !== r.status))
+            return null;
+          const Icon = badges[r.status];
+          return (
+            <div
+              id={"row" + i}
+              key={i}
+              className={
+                "finding " + r.status + (selected === i ? " chosen" : "")
+              }
+              style={{ animationDelay: Math.min(i, 6) * 40 + "ms" }}
+            >
+              <button
+                className="w-full flex items-center text-left gap-3"
+                aria-expanded={selected === i}
+                onClick={() => (selected === i ? pick(-1) : locate(i))}
+              >
+                <Icon className="status" />
+                <span className="grow min-w-0">
+                  <strong>{r.label}</strong>
+                  <span className="quote">
+                    {r.quote ? "“" + r.quote + "”" : r.question}
+                  </span>
+                </span>
+                <b className="tag">{r.status}</b>
+                <ChevronRight className="chev" />
+              </button>
+              {selected === i && (
+                <div className="detail">
+                  <p>
+                    {r.status === "Confirmed"
+                      ? "This phrase is included in the draft. Check the surrounding words before sharing."
+                      : r.question || "Verify this detail with the client."}
+                  </p>
+                  {r.quote ? (
+                    <div className="flex gap-4 flex-wrap mt-3">
+                      <button onClick={() => locate(i)}>
+                        <Link2 />
+                        Locate quote
+                      </button>
+                      <button
+                        onClick={() => {
+                          if (
+                            s.dirty &&
+                            !confirm(
+                              "Rebuild the outputs and replace manual edits? You can undo this change.",
+                            )
+                          )
+                            return;
+                          load(
+                            build(
+                              s.messages,
+                              s.rows.map((x, j) =>
+                                j === i
+                                  ? {
+                                      ...x,
+                                      status:
+                                        x.status === "Confirmed"
+                                          ? "Unclear"
+                                          : "Confirmed",
+                                    }
+                                  : x,
+                              ),
+                            ),
+                          );
+                          toast("Status updated");
+                        }}
+                      >
+                        Mark{" "}
+                        {r.status === "Confirmed" ? "unclear" : "confirmed"}
+                      </button>
+                    </div>
+                  ) : (
+                    <button
+                      className="mt-2"
+                      onClick={() => start("Add client reply")}
+                    >
+                      <Plus />
+                      Add client reply
+                    </button>
+                  )}
+                </div>
+              )}
+            </div>
+          );
+        })}
+        {!active.some((r) => r.status === filter) && filter !== "All" && (
+          <p className="hint">No {filter.toLowerCase()} findings.</p>
+        )}
+      </div>
+    </>
+  );
+  const limit = action === "Add client reply" ? 15000 - raw.length - 2 : 15000;
+  return (
+    <>
+      <Cursor />
+      {opening && <Intro done={finishIntro} />}
+      <div className="room" aria-hidden="true" />
+      <div className="screen">
+        <div
+          className="screen-scroll"
+          id="screen-scroll"
+          onScroll={(e) => {
+            const el = e.currentTarget;
+            el.toggleAttribute("data-scrolled", el.scrollTop > 3);
+          }}
+        >
+          <header>
+            <nav className="wrap row">
+              <div className="identity">
+                <div className="brand">
+                  <FoldMark />
+                  BriefReady
+                </div>
+                <Dashboard open={start} />
+              </div>
+              <div className="flex gap-4 items-center">
+                <span className="saved">
+                  <HardDrive />
+                  {writing
+                    ? "Saving…"
+                    : local
+                      ? session.name
+                        ? "Saved to account"
+                        : "Saved locally"
+                      : "Not saved"}
+                </span>
+                <button
+                  aria-label="How it works"
+                  className="help"
+                  onClick={() => start("How it works")}
+                >
+                  <HelpCircle />
+                </button>
+                <Theme />
+                <Account session={session} flush={flush} />
+                <button
+                  className="btn blue"
+                  onClick={() => start("New review")}
+                >
+                  <Plus />
+                  New review
+                </button>
+              </div>
+            </nav>
+          </header>
+          <main className="wrap">
+            <section className="hero">
+              <div className="hero-copy">
+                <div className="eyebrow">
+                  <span className="index-glyph" aria-hidden="true" />
+                  {!raw
+                    ? "Brief workspace"
+                    : sample
+                      ? "Sample project"
+                      : p.approval
+                        ? "Approved project"
+                        : "Project review"}
+                </div>
+                <div className="title-line">
+                  <h1 key={p.id} title={raw ? project : undefined}>
+                    {raw ? project : "Brief workspace"}
+                  </h1>
+                  {raw && (
+                    <button
+                      aria-label="Rename project"
+                      title="Rename project"
+                      onClick={() => start("Rename project", project)}
+                    >
+                      <PenLine size={16} />
+                    </button>
+                  )}
+                </div>
+                <div className="hero-actions">
+                  <button className="btn" onClick={() => start("Load sample")}>
+                    <Layers />
+                    Load sample
+                    <ChevronDown size={14} />
+                  </button>
+                  {!!raw && (
+                    <button
+                      className="btn"
+                      onClick={() => start("Export review")}
+                    >
+                      <Download />
+                      Export all
+                    </button>
+                  )}
+                </div>
+              </div>
+              <Desk tab={tab} open={() => start("Projects")} />
+            </section>
+            {!local && (
+              <p className="warning">
+                Changes are not saved. Export the current brief and check
+                storage before closing.
+              </p>
+            )}
+            {!!raw && <Toolbar p={p} open={start} />}
+            {previous && (
+              <div className="undo">
+                <button
+                  onClick={() => {
+                    commit(previous);
+                    toast("Previous review restored");
+                  }}
+                >
+                  <Undo2 />
+                  Undo last review change
+                </button>
+                <button aria-label="Dismiss undo" onClick={() => undo(null)}>
+                  <X />
+                </button>
+              </div>
+            )}
+            {!raw ? (
+              <section className="card p-10 text-center">
+                <h2>Ready for a new request?</h2>
+                <button
+                  className="btn blue mt-4"
+                  onClick={() => start("New review")}
+                >
+                  Paste a request
+                </button>
+              </section>
+            ) : (
+              <div className="workspace">
+                <aside>
+                  <article className="card source" data-annotated={annotated}>
+                    <div className="row">
+                      <h2>Client request</h2>
+                      <button
+                        className="edit"
+                        onClick={() => start("Edit request", raw)}
+                      >
+                        <PenLine />
+                        Edit
+                      </button>
+                    </div>
+                    <div
+                      className="original"
+                      key={p.id + ":" + s.messages.length}
+                    >
+                      {s.messages.map(original)}
+                    </div>
+                    <div className="legend">
+                      <button
+                        className="jump"
+                        onClick={() => {
+                          const el = document.getElementById("review");
+                          el?.scrollIntoView({
+                            block: "start",
+                            behavior:
+                              document.documentElement.hasAttribute(
+                                "data-still",
+                              ) ||
+                              matchMedia("(prefers-reduced-motion: reduce)")
+                                .matches
+                                ? "instant"
+                                : "smooth",
+                          });
+                          el?.focus({ preventScroll: true });
+                        }}
+                      >
+                        Review <ArrowDown size={13} />
+                      </button>
+                      {s.rows.some((r) => r.quote) && (
+                        <button
+                          className="annotation-toggle"
+                          aria-pressed={annotated}
+                          onClick={() => setAnnotated((v) => !v)}
+                        >
+                          {annotated ? <EyeOff size={15} /> : <Eye size={15} />}
+                          {annotated ? "Hide annotations" : "Show annotations"}
+                        </button>
+                      )}
+                      {annotated && (
+                        <div className="annotation-key">
+                          <span className="Confirmed">Confirmed</span>
+                          <span className="Unclear">Unclear</span>
+                        </div>
+                      )}
+                    </div>
+                    <button
+                      className="btn pale w-full"
+                      onClick={() => start("Add client reply")}
+                    >
+                      <Reply />
+                      Add client reply
+                    </button>
+                  </article>
+                  <article className="card follow">
+                    <div className="row">
+                      <h3>
+                        <MessagesSquare />
+                        Client follow-up
+                      </h3>
+                      <b>{selectedQuestions} selected</b>
+                    </div>
+                    <p>
+                      {open.length
+                        ? "Review the questions to ask before you commit to the scope."
+                        : "Check the draft for anything else to ask."}
+                    </p>
+                    <button
+                      onClick={() => {
+                        switchTab("Questions");
+                        document.getElementById("review")?.scrollIntoView();
+                      }}
+                    >
+                      Review questions <ArrowRight />
+                    </button>
+                  </article>
+                  <div className="privacy">
+                    <LockKeyhole />
+                    {session.name
+                      ? "Local account · 2FA enabled"
+                      : "Guest review on this device"}
+                    <button onClick={() => start("Clear data")}>
+                      Clear data
+                    </button>
+                  </div>
+                </aside>
+                <section
+                  className="card panel"
+                  id="review"
+                  tabIndex={-1}
+                  aria-label="Project review"
+                >
+                  <div className="tabs">
+                    <TabRule index={tabs.indexOf(tab)} />
+                    {tabs.map((t, i) => {
+                      const Icon = icons[i];
+                      return (
+                        <button
+                          key={t}
+                          aria-pressed={tab === t}
+                          onClick={() => switchTab(t)}
+                        >
+                          <Icon />
+                          {t}
+                        </button>
+                      );
+                    })}
+                  </div>
+                  <div key={tab + p.id} className="content" data-view={tab}>
+                    {tab === tabs[0] ? (
+                      audit
+                    ) : (
+                      <>
+                        <div className="page-title">
+                          <Stationery screen={tab} />
+                          <div>
+                            <h2>{tab}</h2>
+                            <small>
+                              {tab === "Draft brief"
+                                ? "Edit the brief before sharing it."
+                                : tab === "Questions"
+                                  ? selectedQuestions +
+                                    " selected for the client"
+                                  : s.list.filter((x) => x.checked).length +
+                                    " of " +
+                                    s.list.length +
+                                    " complete"}
+                            </small>
+                          </div>
+                        </div>
+                        {output(tab)}
+                        {tab === "Draft brief"
+                          ? Object.entries(s.fields).map(([k, v]) => (
+                              <label className="field" key={k}>
+                                {k}
+                                <textarea
+                                  rows={Math.min(
+                                    9,
+                                    Math.max(2, v.split("\n").length),
+                                  )}
+                                  value={v}
+                                  onChange={(e) =>
+                                    set({
+                                      ...s,
+                                      dirty: true,
+                                      fields: {
+                                        ...s.fields,
+                                        [k]: e.target.value,
+                                      },
+                                    })
+                                  }
+                                />
+                              </label>
+                            ))
+                          : editor(tab === "Questions")}
+                      </>
+                    )}
+                  </div>
+                </section>
+              </div>
+            )}
+            <footer>BriefReady · Tech Solverzz</footer>
+          </main>
+        </div>
+      </div>
+      <dialog
+        className={tools.includes(action) ? "tools-dialog" : ""}
+        data-screen={action}
+        aria-labelledby="screen-title"
+        ref={ref}
+        onCancel={() => dialog("")}
+      >
+        <div className="row mb-4">
+          <h2 id="screen-title" key={action}>
+            <Stationery screen={action} />
+            {action}
+          </h2>
+          <button aria-label="Close" onClick={() => dialog("")}>
+            <X />
+          </button>
+        </div>
+        {tools.includes(action) ? (
+          <ToolBody
+            key={action}
+            p={p}
+            action={action}
+            commit={commit}
+            open={start}
+            change={change}
+            book={book}
+          />
+        ) : action === "Rename project" ? (
+          <form
+            onSubmit={(e) => {
+              e.preventDefault();
+              if (text.trim()) {
+                set({ ...s, title: text.trim() });
+                dialog("");
+                write("");
+              }
+            }}
+          >
+            <label className="field">
+              Project name
+              <input
+                maxLength={70}
+                autoFocus
+                value={text}
+                onFocus={(e) => e.target.select()}
+                onChange={(e) => write(e.target.value)}
+              />
+            </label>
+            <button className="btn blue mt-4" disabled={!text.trim()}>
+              Save name
+            </button>
+          </form>
+        ) : action === "Load sample" ? (
+          <>
+            <p>Each sample opens as a separate project.</p>
+            <button
+              className="samplebtn"
+              onClick={() => {
+                commit(scenario());
+                start("Compare versions");
+              }}
+            >
+              Scope change demo
+              <ChevronRight />
+            </button>
+            {Object.entries(samples).map(([name, v]) => (
+              <button
+                key={name}
+                className="samplebtn"
+                onClick={() => load(build([v]))}
+              >
+                {name}
+                <ChevronRight />
+              </button>
+            ))}
+          </>
+        ) : action === "Clear data" ? (
+          <>
+            <p>
+              Remove ALL projects, approvals and version history from{" "}
+              {session.name ? "your account" : "this browser"}?
+            </p>
+            <button
+              className="btn mt-4 text-red-700"
+              onClick={() => load(blank())}
+            >
+              Clear permanently
+            </button>
+          </>
+        ) : action === "How it works" ? (
+          <>
+            <p>
+              Open New review and paste one English request. Select Show
+              annotations to see which phrases have findings. Choose an
+              underlined phrase to inspect it. Filter by status to see what
+              still needs a decision.
+            </p>
+            <p>
+              Use Projects to switch between briefs. Open the readiness ring to
+              change project type. Add client reply saves a version. Compare
+              shows what changed. Risks highlights scope additions and possible
+              conflicts. History lets you restore old drafts.
+            </p>
+            <p>
+              Local rules may miss context. Verify the draft and mark uncertain
+              quotes before exporting. No messages are sent. Clear data on
+              shared devices.
+            </p>
+            <MotionChoice />
+            <button
+              className="btn replay-intro"
+              type="button"
+              onClick={() => {
+                if (!canPlayIntro()) {
+                  toast("Turn off reduced motion to replay the intro.");
+                  dialog("");
+                  return;
+                }
+                dialog("");
+                setOpening(true);
+              }}
+            >
+              Replay intro
+            </button>
+            <details>
+              <summary>Third-party licenses</summary>
+              <pre>{licenses}</pre>
+            </details>
+          </>
+        ) : action === "Export review" ? (
+          <>
+            {output()}
+            <div className="mt-4">
+              <PDFButton p={p} />
+            </div>
+          </>
+        ) : action === "Copy manually" ? (
+          <textarea
+            rows={8}
+            onFocus={(e) => e.target.select()}
+            readOnly
+            value={text}
+          />
+        ) : (
+          <>
+            <p>
+              {action === "Add client reply"
+                ? "Paste the client’s answer to update the review."
+                : "Paste a client message or project description."}{" "}
+              {s.dirty && action !== "New review"
+                ? "Your edits will remain in History."
+                : ""}
+            </p>
+            {action === "New review" && (
+              <div className="project-form">
+                <label className="tool-field">
+                  Project name
+                  <input
+                    value={title}
+                    maxLength={70}
+                    placeholder="Optional"
+                    onChange={(e) => rename(e.target.value)}
+                  />
+                </label>
+                <Presets value={preset} onSelect={choose} />
+              </div>
+            )}
+            <textarea
+              key={action}
+              aria-label="Client message"
+              autoFocus
+              rows={7}
+              value={text}
+              placeholder="Paste a chat or email here…"
+              onChange={(e) => write(e.target.value)}
+            />
+            <div className="row mt-4">
+              <small>
+                {text.length} / {Math.max(0, limit)}
+              </small>
+              <button
+                className="btn blue"
+                disabled={!text.trim() || text.length > limit}
+                onClick={submit}
+              >
+                <ScanText />
+                {action === "Add client reply"
+                  ? "Review reply"
+                  : "Analyze request"}
+              </button>
+            </div>
+          </>
+        )}
+      </dialog>
+      <div role="status">
+        {note && (
+          <div className="toast">
+            <Check />
+            {note}
+          </div>
+        )}
+      </div>
+    </>
+  );
+}
+const root = createRoot(document.getElementById("root")!);
+current()
+  .then((session) => root.render(<App session={session} />))
+  .catch(() =>
+    root.render(
+      <main className="wrap py-12">
+        <h2>Local server unavailable</h2>
+        <p>Restart BriefReady and reload this page.</p>
+        <button className="btn mt-4" onClick={() => location.reload()}>
+          Retry
+        </button>
+      </main>,
+    ),
+  );

@@ -1,0 +1,12 @@
+node_modules/
+dist/
+*.log
+.env*
+desktop.png
+mobile.png
+
+night*.png
+wave.png
+second.png
+data/
+data-test-*/
