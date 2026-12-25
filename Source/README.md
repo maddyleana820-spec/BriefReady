@@ -11,6 +11,7 @@ BriefReady helps freelancers turn informal client requests into an editable brie
 - **Client link.** A client opens a private page without an account, answers the open questions and approves the exact wording.
 - **Signed approval receipt.** The server signs the brief’s fingerprint, the typed name and the time (Ed25519). Verify receipt shows if the wording has changed.
 - **WhatsApp and Gmail.** Import an exported WhatsApp chat, and open a filled-in WhatsApp or Gmail message.
+- **MCP server.** Claude and other AI apps can use the same rules as four read-only tools. See mcp/ and the repository README.
 - **Backup.** Download and restore the whole project library.
 
 ## Run the demo
@@ -75,7 +76,7 @@ The production artifact is dist/index.html. It contains the scripts, styles, ico
 
 ## Validation and limits
 
-All 49 Vitest cases passed in the finals development run. An Edge run with two signed-in browsers and a phone-sized client checked sign-up with 2FA, sync, client answers, a turned-off link, approval, receipt verification and PDF export against a local copy of the backend.
+All 56 Vitest cases passed in the finals development run. An Edge run with two signed-in browsers and a phone-sized client checked sign-up with 2FA, sync, client answers, a turned-off link, approval, receipt verification and PDF export against a local copy of the backend.
 
 The benchmark in benchmark/ has 34 labelled messages (24 English, 10 Hinglish or Hindi). The rules find 89 of 91 English facts and 36 of 38 Hinglish or Hindi facts. The Round 2 rules found 60 and 22. **These messages were written for this project with AI help and the rules were tuned while using them, so this is a regression check, not a measure of real-world accuracy.** Run node benchmark/run.ts to repeat it.
 

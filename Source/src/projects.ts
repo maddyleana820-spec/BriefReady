@@ -333,6 +333,8 @@ export function report(p: Project) {
         const prefix =
           raw
             .slice(Math.max(0, x.a - 45), x.a)
+            // Drop a word that the 45-character window cut in half.
+            .replace(x.a > 45 && /\S/.test(raw[x.a - 46]) ? /^\S+/ : /^/, "")
             .split(/[.!?;\n]/)
             .pop() || "";
         return prefix.trimStart() + x.quote;

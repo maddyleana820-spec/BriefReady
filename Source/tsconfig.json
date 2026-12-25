@@ -8,5 +8,5 @@
     "skipLibCheck": true,
     "types": ["vite/client", "node"]
   },
-  "include": ["src", "cloud", "api"]
+  "include": ["src", "cloud", "api", "mcp"]
 }

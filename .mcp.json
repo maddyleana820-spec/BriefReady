@@ -1,0 +1,5 @@
+{
+  "mcpServers": {
+    "briefready": { "command": "node", "args": ["mcp.cjs"] }
+  }
+}
