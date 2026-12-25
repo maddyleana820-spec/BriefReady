@@ -14,7 +14,9 @@ BriefReady helps freelancers turn informal client requests into an editable brie
 
 ## Use it from Claude (MCP)
 
-`mcp.cjs` is a Model Context Protocol server. It needs Node.js 20+ and nothing to install. It runs on your computer, makes no network calls and cannot change anything.
+**On the website:** the hosted site serves MCP at `/mcp`. In Claude, open Settings → Connectors → Add custom connector and paste the site address followed by `/mcp`. It needs no account, stores no messages and works with any MCP app that supports remote servers.
+
+**On your computer:** `mcp.cjs` has the same tools. It needs Node.js 20+ and nothing to install, makes no network calls and cannot change anything.
 
 | Tool | What it does |
 |---|---|

@@ -1,5 +1,5 @@
-import { analyze, samples, type Finding } from "./analyze";
-import { build, type Review } from "./model";
+import { analyze, samples, type Finding } from "./analyze.js";
+import { build, type Review } from "./model.js";
 
 export const presets = [
   "General",

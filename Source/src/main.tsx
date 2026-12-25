@@ -29,7 +29,8 @@ import { ClientPage, clientToken } from "./Client";
 import { merge } from "./transfer";
 import { Intro, canPlayIntro } from "./Intro";
 import { Cursor } from "./Cursor";
-import { Desk, FoldMark, TabRule } from "./Desk";
+import { FoldMark, TabRule } from "./Desk";
+import { Connect, ConnectButton } from "./Connect";
 import { MotionChoice, Stationery } from "./Stationery";
 import { Theme } from "./Theme";
 import { Share, ChatImport, Backup } from "./Share";
@@ -90,6 +91,7 @@ try {
     document.documentElement.setAttribute("data-still", "");
 } catch {}
 import "./cursor.css";
+import { Stage } from "./Stage";
 const icons = [ScanText, FileText, ClipboardCheck, MessagesSquare];
 const badges = {
   Confirmed: CheckCircle2,
@@ -288,6 +290,20 @@ function App({ session }: { session: Session }) {
       saved(false);
     }
   }, [book]);
+  useEffect(() => {
+    if (location.hash === "#connect") {
+      history.replaceState(null, "", location.pathname);
+      start("Connect AI");
+    }
+    const look = (e: globalThis.PointerEvent) => {
+      if (e.pointerType === "touch") return;
+      const { style } = document.documentElement;
+      style.setProperty("--look-x", (e.clientX / innerWidth - 0.5).toFixed(3));
+      style.setProperty("--look-y", (e.clientY / innerHeight - 0.5).toFixed(3));
+    };
+    addEventListener("pointermove", look, { passive: true });
+    return () => removeEventListener("pointermove", look);
+  }, []);
   useEffect(() => {
     if (action) ref.current?.showModal();
     else ref.current?.close();
@@ -744,6 +760,7 @@ function App({ session }: { session: Session }) {
                   BriefReady
                 </div>
                 <Dashboard open={start} />
+                <ConnectButton open={start} />
               </div>
               <div className="flex gap-4 items-center">
                 <span className="saved">
@@ -812,6 +829,11 @@ function App({ session }: { session: Session }) {
                     </button>
                   )}
                 </div>
+                <p className="stage-key">
+                  {raw
+                    ? "Solid files are confirmed. Crooked ones are unclear. Outlines are missing. Select a file to open it, or drag to turn the stack."
+                    : "Paste a client’s message. Each detail becomes a file, so you can see what is still missing."}
+                </p>
                 <div className="hero-actions">
                   <button className="btn" onClick={() => start("Load sample")}>
                     <Layers />
@@ -829,7 +851,14 @@ function App({ session }: { session: Session }) {
                   )}
                 </div>
               </div>
-              <Desk tab={tab} open={() => start("Projects")} />
+              <Stage
+                rows={s.rows}
+                tab={tab}
+                selected={selected}
+                filter={tab === tabs[0] ? filter : "All"}
+                pick={(i) => locate(i, true)}
+                projects={() => start("Projects")}
+              />
             </section>
             {!local && (
               <p className="warning">
@@ -1072,6 +1101,8 @@ function App({ session }: { session: Session }) {
             keep={put}
             online={cloud}
           />
+        ) : action === "Connect AI" ? (
+          <Connect p={p} say={toast} />
         ) : action === "Rename project" ? (
           <form
             onSubmit={(e) => {

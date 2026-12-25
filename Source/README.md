@@ -4,14 +4,15 @@ BriefReady helps freelancers turn informal client requests into an editable brie
 
 ## What changed for the finals
 
-- **Faster loading.** The page went from 6.3 MB to 1.2 MB, about 0.6 MB compressed.
+- **Faster loading.** The page went from 6.3 MB to 1.8 MB with the 3D scene included, about 0.75 MB compressed.
 - **Better reading of real messages.** It understands 50k, 2 lakh, ranges, “members can book classes”, features of an old site, and common Hinglish and basic Hindi phrases.
 - **Hosted accounts.** Password plus authenticator app, one-time recovery codes, and projects encrypted with a key derived from the password.
 - **Sync.** Signed-in devices check for changes about every six seconds. If two devices save at once, the changes are merged. Within a single project, the newer edit wins.
 - **Client link.** A client opens a private page without an account, answers the open questions and approves the exact wording.
 - **Signed approval receipt.** The server signs the brief’s fingerprint, the typed name and the time (Ed25519). Verify receipt shows if the wording has changed.
 - **WhatsApp and Gmail.** Import an exported WhatsApp chat, and open a filled-in WhatsApp or Gmail message.
-- **MCP server.** Claude and other AI apps can use the same rules as four read-only tools. See mcp/ and the repository README.
+- **3D project stack.** Every finding is a file in a real 3D scene (three.js): solid when confirmed, crooked when unclear, an outline when missing. Drag to turn it, select a file to open that finding, and change tabs to rearrange it. It draws only while something moves, follows the reduced-motion setting, and falls back to the drawn folder without WebGL.
+- **MCP on the website.** The hosted site has its own MCP address at /mcp with four read-only tools. It needs no account, database or local program. Connect AI in the top bar shows the address and makes a live call. The same tools also run locally from mcp.cjs. See mcp/ and the repository README.
 - **Backup.** Download and restore the whole project library.
 
 ## Run the demo
@@ -66,7 +67,7 @@ The production artifact is dist/index.html. It contains the scripts, styles, ico
 
 ## Architecture and plan alignment
 
-- React 18 and TypeScript handle state, editable fields, dialogs, filtering and quote navigation in src/main.tsx. Tailwind 3, custom CSS and Lucide React implement the responsive workspace. Geist and Newsreader are bundled locally via Fontsource. The 3D project folder uses CSS perspective and inline SVG in src/Desk.tsx. The Reduce motion preference under How it works, or a device preference for reduced motion, disables the animations and cursor trail.
+- React 18 and TypeScript handle state, editable fields, dialogs, filtering and quote navigation in src/main.tsx. Tailwind 3, custom CSS and Lucide React implement the responsive workspace. Geist and Newsreader are bundled locally via Fontsource. The 3D file stack is in src/scene.ts and src/Stage.tsx. src/Desk.tsx holds the CSS folder used when WebGL is not available. The Reduce motion preference under How it works, or a device preference for reduced motion, disables the animations and cursor trail.
 - src/analyze.ts is rule-based text analysis, not a trained language model. It uses deterministic English, Hinglish and basic Hindi patterns, clause context, conflict checks and gap rules. It binds each nonmissing finding to an exact substring. Its vocabulary and examples draw on the Round 1 plan, event brief and synthetic fixtures.
 - src/model.ts builds drafts from confirmed phrases, ranks and selects questions, and serializes text and Markdown. Replies append evidence and rebuild the model. One prior snapshot in memory supports undo until another analysis or reload.
 - All three planned improvements are available. Bidirectional navigation connects quotes to findings. Reply review updates recognized decisions. Chat, email and Markdown exports use the same edited state.
@@ -76,7 +77,7 @@ The production artifact is dist/index.html. It contains the scripts, styles, ico
 
 ## Validation and limits
 
-All 56 Vitest cases passed in the finals development run. An Edge run with two signed-in browsers and a phone-sized client checked sign-up with 2FA, sync, client answers, a turned-off link, approval, receipt verification and PDF export against a local copy of the backend.
+All 59 Vitest cases passed in the finals development run. An Edge run with two signed-in browsers and a phone-sized client checked sign-up with 2FA, sync, client answers, a turned-off link, approval, receipt verification and PDF export against a local copy of the backend.
 
 The benchmark in benchmark/ has 34 labelled messages (24 English, 10 Hinglish or Hindi). The rules find 89 of 91 English facts and 36 of 38 Hinglish or Hindi facts. The Round 2 rules found 60 and 22. **These messages were written for this project with AI help and the rules were tuned while using them, so this is a regression check, not a measure of real-world accuracy.** Run node benchmark/run.ts to repeat it.
 
@@ -129,7 +130,7 @@ Existing guest storage keys and account data are retained for compatibility.
 
 The AI-generated room photograph in src/room.webp is bundled into the offline build. Codex implemented the lighting, entrance sequence, moving glass edge and layered file animation using CSS and React. The two user-supplied GIFs informed the design and are not distributed with the app.
 
-Open Projects by selecting the folder. Move a pointer over it to tilt the cover. Select one of the four swatches below it to choose the finish. The finish is a local display preference, separate from project content. Use Show annotations beneath the original request to display solid and dashed underlines.
+Select one of the four swatches below the stack to choose the file colour. The finish is a local display preference, separate from project content. Use Show annotations beneath the original request to display solid and dashed underlines.
 
 Device motion preferences or Reduce motion in How it works turn off the entrance sequence, folder motion, pointer trail and liquid theme transition.
 The light theme uses a separate AI-generated daylight image of the room, bundled in src/daylight.webp. The night background and daylight background work offline. Use the sun or moon in the top bar to switch between them.

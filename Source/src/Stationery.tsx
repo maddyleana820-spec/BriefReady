@@ -10,6 +10,7 @@ import {
   FolderOpen,
   PieChart,
   Trash2,
+  Plug,
 } from "lucide-react";
 import { useState } from "react";
 
@@ -33,10 +34,12 @@ const kinds: Record<string, string> = {
   "Export review": "save",
   "Copy manually": "save",
   Account: "key",
+  "Connect AI": "plug",
 };
 const glyphs: Record<string, typeof Check> = {
   files: FolderOpen,
   key: LockKeyhole,
+  plug: Plug,
   new: FilePlus2,
   write: FilePenLine,
   clock: History,

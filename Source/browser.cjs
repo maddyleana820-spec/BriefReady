@@ -28,14 +28,14 @@ const { chromium } = require("playwright"),
     await intro.waitFor({ state: "detached" });
     await p.waitForTimeout(700);
     await p.screenshot({ path: "desktop.png" });
-    await click("Lagoon folder");
+    await click("Lagoon files");
     assert.equal(
       await p
-        .getByRole("button", { name: "Lagoon folder" })
+        .getByRole("button", { name: "Lagoon files" })
         .getAttribute("aria-pressed"),
       "true",
     );
-    await click("Glacier folder");
+    await click("Glacier files");
     await click("Show annotations");
     await click("Hide annotations");
     await p.emulateMedia({

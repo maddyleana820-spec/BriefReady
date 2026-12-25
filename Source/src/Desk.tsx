@@ -56,14 +56,46 @@ function Clip() {
   );
 }
 
-const finishes = ["Glacier", "Graphite", "Lagoon", "Iris"] as const;
-function initialFinish() {
+export const finishes = ["Glacier", "Graphite", "Lagoon", "Iris"] as const;
+export function initialFinish() {
   try {
     const value = Number(localStorage.getItem("briefready.finish"));
     if (Number.isInteger(value) && value >= 0 && value < finishes.length)
       return value;
   } catch {}
   return 0;
+}
+export function FinishPicker({
+  value,
+  onSelect,
+  label = "Folder finish",
+  noun = "folder",
+}: {
+  value: number;
+  onSelect: (i: number) => void;
+  label?: string;
+  noun?: string;
+}) {
+  return (
+    <div className="finish-picker" role="group" aria-label={label}>
+      {finishes.map((name, i) => (
+        <button
+          type="button"
+          key={name}
+          data-finish={name}
+          aria-label={name + " " + noun}
+          title={name}
+          aria-pressed={value === i}
+          onClick={() => {
+            onSelect(i);
+            try {
+              localStorage.setItem("briefready.finish", String(i));
+            } catch {}
+          }}
+        />
+      ))}
+    </div>
+  );
 }
 /** Physical file layers share a perspective. The moving cover pivots on its lower fold. */
 export function Desk({ tab, open }: { tab: Tab; open: () => void }) {
@@ -135,24 +167,7 @@ export function Desk({ tab, open }: { tab: Tab; open: () => void }) {
           </span>
         </span>
       </button>
-      <div className="finish-picker" role="group" aria-label="Folder finish">
-        {finishes.map((label, i) => (
-          <button
-            type="button"
-            key={label}
-            data-finish={label}
-            aria-label={label + " folder"}
-            title={label}
-            aria-pressed={finish === i}
-            onClick={() => {
-              setFinish(i);
-              try {
-                localStorage.setItem("briefready.finish", String(i));
-              } catch {}
-            }}
-          />
-        ))}
-      </div>
+      <FinishPicker value={finish} onSelect={setFinish} />
     </div>
   );
 }

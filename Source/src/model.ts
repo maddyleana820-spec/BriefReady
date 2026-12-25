@@ -1,4 +1,4 @@
-import { analyze, type Finding } from "./analyze";
+import { analyze, type Finding } from "./analyze.js";
 export const tabs = [
   "Scope audit",
   "Draft brief",

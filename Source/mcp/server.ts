@@ -1,7 +1,7 @@
 // BriefReady as MCP tools. Runs on this computer over stdio and makes no network calls.
 import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
-import { format, tones } from "../src/model";
+import { format, tones } from "../src/model.js";
 import {
   create,
   presets,
@@ -10,8 +10,8 @@ import {
   revise,
   score,
   type Preset,
-} from "../src/projects";
-import { from, parseChat, senders } from "../src/transfer";
+} from "../src/projects.js";
+import { from, parseChat, senders } from "../src/transfer.js";
 
 const LIMIT = 15000;
 const messages = z
