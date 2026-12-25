@@ -100,3 +100,39 @@ it("restores a backup, keeps the newer project and rejects damaged files", () =>
   ])
     expect(() => readBackup(bad)).toThrow();
 });
+import { replyFrom } from "./transfer";
+it("turns short client answers into findings", () => {
+  const base = "Build a website for our bakery with a menu and a contact form.";
+  const r = review([base], "Website");
+  const known: [RegExp, string][] = [
+    [/budget/i, "50k"],
+    [/exact date/i, "12 January 2027"],
+    [/view the menu/i, "Just view it"],
+    [/form submissions/i, "hello@example.com"],
+    [/who will supply/i, "We will"],
+    [/who approves/i, "Asha"],
+  ];
+  const qs = r.questions.map((q) => q.text);
+  const answers = qs.map((q) => known.find(([re]) => re.test(q))?.[1] || "");
+  const next = review([base, replyFrom(qs, answers)], "Website");
+  const confirmed = next.rows
+    .filter((x) => x.status === "Confirmed")
+    .map((x) => x.key);
+  expect(confirmed).toEqual(
+    expect.arrayContaining([
+      "Budget",
+      "Timeline",
+      "Menu interaction",
+      "Form destination",
+      "Content owner",
+      "Acceptance",
+    ]),
+  );
+});
+it("keeps client links out of backups", () => {
+  const p = {
+    ...create(review(["Build a website."])),
+    share: { token: "secret", brief: "" },
+  };
+  expect(backup({ active: p.id, projects: [p] })).not.toContain("secret");
+});

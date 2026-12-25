@@ -1,0 +1,517 @@
+// Hosted accounts, sync and client links. Runs as one Vercel function.
+import {
+  createCipheriv,
+  createDecipheriv,
+  createHash,
+  createPrivateKey,
+  createPublicKey,
+  hkdfSync,
+  randomBytes,
+  scrypt,
+  sign,
+  timingSafeEqual,
+  verify,
+} from "node:crypto";
+import { Secret, TOTP } from "otpauth";
+
+export type Row = Record<string, any>;
+export type Query = (text: string, values?: unknown[]) => Promise<Row[]>;
+export type Env = { query: Query; key: string };
+
+const HOUR = 3600000;
+const SESSION = 12 * HOUR;
+const LINK = 30 * 24 * HOUR;
+const LIMIT = 4_000_000; // Vercel rejects bodies over 4.5 MB.
+
+export const schema = [
+  `CREATE TABLE IF NOT EXISTS accounts(name text PRIMARY KEY, salt text NOT NULL, verifier text NOT NULL, factor text NOT NULL, backups text[] NOT NULL, last_step integer NOT NULL, draft text, rev integer NOT NULL DEFAULT 0)`,
+  `CREATE TABLE IF NOT EXISTS sessions(id text PRIMARY KEY, name text NOT NULL REFERENCES accounts(name) ON DELETE CASCADE, key text NOT NULL, expires double precision NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS pending(id text PRIMARY KEY, data text NOT NULL, tries integer NOT NULL DEFAULT 0, expires double precision NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS attempts(id text PRIMARY KEY, count integer NOT NULL, expires double precision NOT NULL)`,
+  `CREATE TABLE IF NOT EXISTS shares(id text PRIMARY KEY, owner text NOT NULL REFERENCES accounts(name) ON DELETE CASCADE, data text NOT NULL, answers text, approval text, expires double precision NOT NULL)`,
+];
+
+const hash = (text: string) => createHash("sha256").update(text).digest("hex");
+const token = () => randomBytes(32).toString("hex");
+const isToken = (v: unknown): v is string =>
+  typeof v === "string" && /^[a-f0-9]{64}$/.test(v);
+const keyFor = (secret: string, use: string) =>
+  Buffer.from(
+    hkdfSync("sha256", Buffer.from(secret, "hex"), "briefready", use, 32),
+  );
+
+export function seal(key: Buffer, value: unknown, label: string) {
+  const iv = randomBytes(12),
+    c = createCipheriv("aes-256-gcm", key, iv);
+  c.setAAD(Buffer.from(label));
+  const data = Buffer.concat([c.update(JSON.stringify(value)), c.final()]);
+  return Buffer.concat([iv, c.getAuthTag(), data]).toString("base64");
+}
+export function unseal(key: Buffer, value: string, label: string) {
+  const b = Buffer.from(value, "base64"),
+    c = createDecipheriv("aes-256-gcm", key, b.subarray(0, 12), {
+      authTagLength: 16,
+    });
+  c.setAAD(Buffer.from(label));
+  c.setAuthTag(b.subarray(12, 28));
+  return JSON.parse(
+    Buffer.concat([c.update(b.subarray(28)), c.final()]).toString(),
+  );
+}
+const derive = (password: string, salt: Buffer) =>
+  new Promise<Buffer>((ok, no) =>
+    scrypt(
+      password,
+      salt,
+      64,
+      { N: 131072, r: 8, p: 1, maxmem: 192 * 1024 * 1024 },
+      (e, k) => (e ? no(e) : ok(k)),
+    ),
+  );
+const otp = (name: string, secret: string) =>
+  new TOTP({
+    issuer: "BriefReady",
+    label: name,
+    secret,
+    period: 30,
+    digits: 6,
+    algorithm: "SHA1",
+  });
+function step(name: string, secret: string, code: string) {
+  if (!/^\d{6}$/.test(code)) return -1;
+  const timestamp = Date.now(),
+    delta = otp(name, secret).validate({ token: code, timestamp, window: 1 });
+  return delta === null ? -1 : Math.floor(timestamp / 30000) + delta;
+}
+
+// Approval receipts are signed with an Ed25519 key derived from the server key.
+function signer(master: string) {
+  const pkcs8 = Buffer.concat([
+    Buffer.from("302e020100300506032b657004220420", "hex"),
+    keyFor(master, "receipts"),
+  ]);
+  return createPrivateKey({ key: pkcs8, format: "der", type: "pkcs8" });
+}
+export type Receipt = { link: string; brief: string; name: string; at: string };
+export function issue(master: string, r: Receipt) {
+  const body = Buffer.from(JSON.stringify(r)).toString("base64url");
+  return (
+    body +
+    "." +
+    sign(null, Buffer.from(body), signer(master)).toString("base64url")
+  );
+}
+export function check(master: string, receipt: string): Receipt | null {
+  const [body, mark, extra] = receipt.split(".");
+  if (!body || !mark || extra !== undefined) return null;
+  try {
+    return verify(
+      null,
+      Buffer.from(body),
+      createPublicKey(signer(master)),
+      Buffer.from(mark, "base64url"),
+    )
+      ? JSON.parse(Buffer.from(body, "base64url").toString())
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+class Problem extends Error {
+  status: number;
+  constructor(message: string, status = 400) {
+    super(message);
+    this.status = status;
+  }
+}
+const text = (v: unknown, max: number, what: string) => {
+  if (typeof v !== "string" || !v.trim() || v.length > max)
+    throw new Problem("Check the " + what + ".");
+  return v.trim();
+};
+
+export async function handle(request: Request, env: Env): Promise<Response> {
+  const { query } = env;
+  const url = new URL(request.url);
+  const secure = url.protocol === "https:";
+  const cookie = secure ? "__Host-br_session" : "br_session";
+  const headers = new Headers({
+    "Content-Type": "application/json",
+    "Cache-Control": "no-store",
+    "X-Content-Type-Options": "nosniff",
+  });
+  const reply = (value: unknown, status = 200) =>
+    new Response(JSON.stringify(value), { status, headers });
+  const setCookie = (value: string, age: number) =>
+    headers.set(
+      "Set-Cookie",
+      `${cookie}=${value}; Path=/; HttpOnly; SameSite=Strict; Max-Age=${age}${secure ? "; Secure" : ""}`,
+    );
+  const now = Date.now();
+  async function limit(id: string, cap: number, ms = 60000) {
+    const [r] = await query(
+      `INSERT INTO attempts VALUES($1,1,$2) ON CONFLICT(id) DO UPDATE SET count=CASE WHEN attempts.expires<=$3 THEN 1 ELSE attempts.count+1 END, expires=CASE WHEN attempts.expires<=$3 THEN $2 ELSE attempts.expires END RETURNING count`,
+      [id, now + ms, now],
+    );
+    if (r.count > cap)
+      throw new Problem("Please wait a minute before trying again.", 429);
+  }
+  try {
+    if (
+      request.method !== "POST" ||
+      request.headers.get("origin") !== url.origin ||
+      request.headers.get("content-type") !== "application/json"
+    )
+      throw new Problem("Open BriefReady on its own address.", 403);
+    const raw = await request.text();
+    if (Buffer.byteLength(raw) > LIMIT)
+      throw new Problem(
+        "Your projects are too large to sync. Download a backup and delete old versions.",
+        413,
+      );
+    let body: Row;
+    try {
+      body = JSON.parse(raw);
+    } catch {
+      throw new Problem("Invalid request");
+    }
+    if (!body || typeof body !== "object") throw new Problem("Invalid request");
+    const route = url.pathname.replace(/^\/api\//, "");
+    const ip =
+      "ip:" + hash(request.headers.get("x-real-ip") || "local").slice(0, 24);
+
+    const sid = (request.headers.get("cookie") || "").match(
+      new RegExp("(?:^|; )" + cookie + "=([a-f0-9]{64})(?:;|$)"),
+    )?.[1];
+    async function session() {
+      if (!sid) return null;
+      const [row] = await query(
+        "SELECT name,key,expires FROM sessions WHERE id=$1 AND expires>$2",
+        [hash(sid), now],
+      );
+      if (!row) return null;
+      return {
+        name: row.name as string,
+        expires: row.expires as number,
+        key: Buffer.from(
+          unseal(keyFor(sid, "session"), row.key, row.name),
+          "base64",
+        ),
+      };
+    }
+    async function member() {
+      const s = await session();
+      if (!s) throw new Problem("Sign in again.", 401);
+      return s;
+    }
+    async function shared() {
+      if (!isToken(body.token))
+        throw new Problem("This link is not valid.", 404);
+      const [row] = await query(
+        "SELECT * FROM shares WHERE id=$1 AND expires>$2",
+        [hash(body.token), now],
+      );
+      if (!row)
+        throw new Problem("This link has expired or was turned off.", 404);
+      const key = keyFor(body.token, "share");
+      return { row, key, data: unseal(key, row.data, row.id) };
+    }
+
+    if (route === "session") {
+      const s = await session();
+      if (!s) return reply({});
+      const [a] = await query("SELECT draft,rev FROM accounts WHERE name=$1", [
+        s.name,
+      ]);
+      return reply({
+        name: s.name,
+        expires: s.expires,
+        rev: a.rev,
+        review: a.draft ? unseal(s.key, a.draft, s.name) : null,
+      });
+    }
+    if (route === "logout") {
+      if (sid) await query("DELETE FROM sessions WHERE id=$1", [hash(sid)]);
+      setCookie("", 0);
+      return reply({});
+    }
+    if (route === "pull") {
+      const s = await member();
+      const [a] = await query("SELECT rev FROM accounts WHERE name=$1", [
+        s.name,
+      ]);
+      if (a.rev === body.rev) return reply({ rev: a.rev });
+      const [full] = await query(
+        "SELECT draft,rev FROM accounts WHERE name=$1",
+        [s.name],
+      );
+      return reply({
+        rev: full.rev,
+        review: full.draft ? unseal(s.key, full.draft, s.name) : null,
+      });
+    }
+    if (route === "save") {
+      const s = await member();
+      if (s.name !== body.name) throw new Problem("Sign in again.", 401);
+      if (
+        !Array.isArray(body.review?.library?.projects) ||
+        !Number.isInteger(body.rev)
+      )
+        throw new Problem("Invalid review");
+      const [a] = await query(
+        "UPDATE accounts SET draft=$1,rev=rev+1 WHERE name=$2 AND rev=$3 RETURNING rev",
+        [seal(s.key, body.review, s.name), s.name, body.rev],
+      );
+      if (!a)
+        throw new Problem("Another device saved first. Merging changes.", 409);
+      return reply({ rev: a.rev, expires: s.expires });
+    }
+
+    if (route === "register" || route === "login") {
+      await limit(ip, 20);
+      const name = String(body.name || "")
+        .trim()
+        .toLowerCase();
+      if (!/^[a-z0-9_.-]{3,32}$/.test(name))
+        throw new Problem(
+          "Use 3–32 letters, digits, periods, underscores or hyphens.",
+        );
+      if (
+        typeof body.password !== "string" ||
+        body.password.length < 12 ||
+        body.password.length > 128
+      )
+        throw new Problem("Use a password of 12–128 characters.");
+      await limit("user:" + name, 6);
+      const [row] = await query("SELECT * FROM accounts WHERE name=$1", [name]);
+      if (route === "register") {
+        if (row)
+          throw new Problem("Username unavailable. Pick another or sign in.");
+        await query("DELETE FROM pending WHERE expires<=$1", [now]);
+        await query("DELETE FROM attempts WHERE expires<=$1", [now]);
+        const salt = randomBytes(16),
+          keys = await derive(body.password, salt),
+          secret = new Secret({ size: 20 }).base32,
+          ticket = token();
+        await query("INSERT INTO pending(id,data,expires) VALUES($1,$2,$3)", [
+          hash(ticket),
+          seal(
+            keyFor(ticket, "pending"),
+            {
+              name,
+              secret,
+              salt: salt.toString("base64"),
+              keys: keys.toString("base64"),
+            },
+            "pending",
+          ),
+          now + 300000,
+        ]);
+        return reply({ ticket, secret, uri: otp(name, secret).toString() });
+      }
+      const invalid = new Problem(
+        "Check your username, password and code. Use a fresh code or an unused recovery code.",
+        401,
+      );
+      const code = String(body.code || "").trim();
+      const keys = await derive(
+        body.password,
+        row ? Buffer.from(row.salt, "base64") : randomBytes(16),
+      );
+      if (
+        !row ||
+        !timingSafeEqual(
+          keys.subarray(0, 32),
+          Buffer.from(row.verifier, "base64"),
+        )
+      )
+        throw invalid;
+      const at = step(
+        name,
+        unseal(keyFor(env.key, "factors"), row.factor, name),
+        code,
+      );
+      // Each code works once, even if two requests arrive together.
+      const used =
+        at >= 0
+          ? await query(
+              "UPDATE accounts SET last_step=$1 WHERE name=$2 AND last_step<$1 RETURNING name",
+              [at, name],
+            )
+          : await query(
+              "UPDATE accounts SET backups=array_remove(backups,$1) WHERE name=$2 AND $1=ANY(backups) RETURNING name",
+              [hash(code.toLowerCase()), name],
+            );
+      if (!used.length) throw invalid;
+      await start(name, keys);
+      return reply({ name });
+    }
+    if (route === "verify") {
+      await limit(ip, 20);
+      if (!isToken(body.ticket))
+        throw new Problem("Setup expired. Start a new registration.");
+      const id = hash(body.ticket);
+      const [entry] = await query(
+        "UPDATE pending SET tries=tries+1 WHERE id=$1 AND expires>$2 AND tries<5 RETURNING data",
+        [id, now],
+      );
+      if (!entry) throw new Problem("Setup expired. Start a new registration.");
+      const d = unseal(keyFor(body.ticket, "pending"), entry.data, "pending");
+      const at = step(d.name, d.secret, String(body.code || "").trim());
+      if (at < 0)
+        throw new Problem("Check the six digits and your device clock.");
+      const keys = Buffer.from(d.keys, "base64");
+      const codes = Array.from({ length: 6 }, () =>
+        randomBytes(10).toString("hex"),
+      );
+      const made = await query(
+        "INSERT INTO accounts(name,salt,verifier,factor,backups,last_step) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING name",
+        [
+          d.name,
+          d.salt,
+          keys.subarray(0, 32).toString("base64"),
+          seal(keyFor(env.key, "factors"), d.secret, d.name),
+          codes.map(hash),
+          at,
+        ],
+      );
+      await query("DELETE FROM pending WHERE id=$1", [id]);
+      if (!made.length)
+        throw new Problem("Name already registered. Sign in instead.");
+      await start(d.name, keys);
+      return reply({ name: d.name, codes });
+    }
+
+    if (route === "share-create") {
+      const s = await member();
+      await limit("share:" + s.name, 20, HOUR);
+      const title = text(body.title, 200, "project name");
+      const brief = text(body.brief, 60000, "brief");
+      if (
+        !Array.isArray(body.questions) ||
+        body.questions.length > 30 ||
+        !body.questions.every(
+          (q: unknown) => typeof q === "string" && q.length <= 600,
+        )
+      )
+        throw new Problem("Check the selected questions.");
+      await query("DELETE FROM shares WHERE expires<=$1", [now]);
+      const secret = token(),
+        id = hash(secret);
+      await query(
+        "INSERT INTO shares(id,owner,data,expires) VALUES($1,$2,$3,$4)",
+        [
+          id,
+          s.name,
+          seal(
+            keyFor(secret, "share"),
+            { title, brief, questions: body.questions },
+            id,
+          ),
+          now + LINK,
+        ],
+      );
+      return reply({ token: secret, expires: now + LINK });
+    }
+    if (route === "share-revoke") {
+      const s = await member();
+      if (!isToken(body.token)) throw new Problem("Invalid link");
+      await query("DELETE FROM shares WHERE id=$1 AND owner=$2", [
+        hash(body.token),
+        s.name,
+      ]);
+      return reply({});
+    }
+    if (route === "share-read") {
+      await limit("read:" + ip, 120);
+      const { row, key, data } = await shared();
+      return reply({
+        ...data,
+        owner: row.owner,
+        expires: row.expires,
+        answers: row.answers ? unseal(key, row.answers, row.id) : null,
+        approval: row.approval ? unseal(key, row.approval, row.id) : null,
+      });
+    }
+    if (route === "share-answer") {
+      await limit("write:" + ip, 20);
+      const { row, key, data } = await shared();
+      if (
+        !Array.isArray(body.answers) ||
+        body.answers.length !== data.questions.length ||
+        !body.answers.every(
+          (a: unknown) => typeof a === "string" && a.length <= 1000,
+        ) ||
+        !body.answers.some((a: string) => a.trim())
+      )
+        throw new Problem("Answer at least one question.");
+      const answers = {
+        list: body.answers.map((a: string) => a.trim()),
+        at: new Date().toISOString(),
+      };
+      const done = await query(
+        "UPDATE shares SET answers=$1 WHERE id=$2 AND approval IS NULL RETURNING id",
+        [seal(key, answers, row.id), row.id],
+      );
+      if (!done.length)
+        throw new Problem("This brief is already approved.", 409);
+      return reply({ answers });
+    }
+    if (route === "share-approve") {
+      await limit("write:" + ip, 20);
+      const { row, key, data } = await shared();
+      const name = text(body.name, 100, "name");
+      if (body.agree !== true) throw new Problem("Tick the approval box.");
+      const at = new Date().toISOString();
+      const approval = {
+        name,
+        at,
+        receipt: issue(env.key, {
+          link: row.id.slice(0, 16),
+          brief: hash(data.brief),
+          name,
+          at,
+        }),
+      };
+      const done = await query(
+        "UPDATE shares SET approval=$1 WHERE id=$2 AND approval IS NULL RETURNING id",
+        [seal(key, approval, row.id), row.id],
+      );
+      if (!done.length)
+        throw new Problem("This brief is already approved.", 409);
+      return reply({ approval });
+    }
+    if (route === "receipt") {
+      await limit("read:" + ip, 120);
+      const r = check(env.key, String(body.receipt || "").slice(0, 2000));
+      return reply({
+        valid:
+          !!r && typeof body.brief === "string" && r.brief === hash(body.brief),
+        receipt: r,
+      });
+    }
+    throw new Problem("Unknown request", 404);
+  } catch (e) {
+    if (e instanceof Problem) return reply({ error: e.message }, e.status);
+    console.error(
+      e instanceof Error ? e.name + ": " + e.message : "Unknown error",
+    );
+    return reply(
+      { error: "Something went wrong. Try again in a moment." },
+      500,
+    );
+  }
+
+  async function start(name: string, keys: Buffer) {
+    const id = token();
+    await query("DELETE FROM sessions WHERE expires<=$1", [now]);
+    await query("INSERT INTO sessions VALUES($1,$2,$3,$4)", [
+      hash(id),
+      name,
+      seal(keyFor(id, "session"), keys.subarray(32).toString("base64"), name),
+      now + SESSION,
+    ]);
+    setCookie(id, SESSION / 1000);
+  }
+}

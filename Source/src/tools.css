@@ -424,3 +424,35 @@
     font-size: 11px;
   }
 }
+.client-page {
+  display: grid;
+  gap: 20px;
+  max-width: 760px;
+  padding-block: 28px;
+}
+.client-page .card {
+  padding: clamp(20px, 4vw, 36px);
+}
+.client-page pre {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+.client-page h2 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+.client-page h1 {
+  color: inherit;
+  font-size: clamp(28px, 6vw, 44px);
+  line-height: 1.1;
+  margin-bottom: 10px;
+}
+.client-page pre {
+  max-height: none;
+  height: auto;
+  min-height: 0;
+  overflow: visible;
+  resize: none;
+  margin-top: 18px;
+}

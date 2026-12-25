@@ -1,5 +1,7 @@
 # BriefReady local accounts
 
+This page covers the optional server on your own computer. The hosted version has separate accounts that sync between devices; the two do not share data. Hosted sessions last 12 hours. The host can see usernames and when you save, but projects are encrypted with a key derived from your password. A client link holds its own encrypted copy of that brief, which the link itself unlocks.
+
 1. Extract the entire account package into a writable folder. Keep the files together. Run **Start BriefReady.cmd** on Windows with Node.js 24 installed. On other platforms run `node server.cjs` from that folder.
 2. Keep that terminal open. Visit [BriefReady](http://127.0.0.1:43871/) using this exact address. If a server is already running, use its existing window.
 3. Select **Sign in → Create account**. Pick a local username and a unique password of 12–128 characters. Use a test account for judging.

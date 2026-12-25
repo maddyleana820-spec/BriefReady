@@ -36,7 +36,11 @@ export const backup = (book: Book) =>
     app: "briefready",
     format: 1,
     at: new Date().toISOString(),
-    book,
+    // Client links are secrets, so they stay out of backup files.
+    book: {
+      ...book,
+      projects: book.projects.map(({ share: _, ...p }) => p),
+    },
   });
 const line = (x: any) =>
   x &&
@@ -94,7 +98,10 @@ export function readBackup(raw: string): Book {
     )
   )
     throw Error("This file is not a BriefReady backup, or it is damaged.");
-  return { active: String(data.book.active || ""), projects: list };
+  return {
+    active: String(data.book.active || ""),
+    projects: list.map(({ share: _, ...p }) => p),
+  };
 }
 /** Add a backup to the current library. The newer copy of a project wins. */
 export function merge(current: Book, incoming: Book): Book {
@@ -110,4 +117,34 @@ export function merge(current: Book, incoming: Book): Book {
       ? current.active
       : projects[0]?.id || "",
   };
+}
+
+/** Turn answers from the client page into a reply the rules can read. */
+export function replyFrom(questions: string[], answers: string[]) {
+  return questions
+    .map((q, i) => {
+      const a = (answers[i] || "").trim().replace(/[.\s]+$/, "");
+      if (!a) return "";
+      const lead = (re: RegExp, words: string) =>
+        re.test(a) ? "" : words + " ";
+      if (/budget/i.test(q)) return lead(/budget/i, "Budget") + a + ".";
+      if (/form submissions/i.test(q))
+        return (
+          lead(/submissions|leads|enquir|inquir/i, "Form submissions to") +
+          a +
+          "."
+        );
+      if (/view the menu/i.test(q) && /view|just look|no order/i.test(a))
+        return "The menu is view-only.";
+      if (/who approves/i.test(q))
+        return lead(/approved by|done when|criteria/i, "Approved by") + a + ".";
+      if (
+        /who will supply/i.test(q) &&
+        /^(?:we|us|me|i|our team)(?: will| can)?$/i.test(a)
+      )
+        return "We will provide the text and images.";
+      return a + ".";
+    })
+    .filter(Boolean)
+    .join("\n");
 }

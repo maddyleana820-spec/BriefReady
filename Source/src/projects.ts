@@ -114,7 +114,9 @@ export type Approval = {
   channel: string;
   note: string;
   at: string;
+  receipt?: string;
 };
+export type Link = { token: string; brief: string; applied?: string };
 export type Revision = {
   review: Review;
   preset: Preset;
@@ -122,7 +124,11 @@ export type Revision = {
   time: number;
 };
 export type Version = Revision & { reason: string };
-export type Project = Revision & { id: string; versions: Version[] };
+export type Project = Revision & {
+  id: string;
+  versions: Version[];
+  share?: Link;
+};
 export type Book = { active: string; projects: Project[] };
 export const uuid = () => crypto.randomUUID();
 export function create(r: Review, preset: Preset = "General"): Project {

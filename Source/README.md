@@ -1,10 +1,21 @@
-# BriefReady | Tech Solverzz · Round 2
+# BriefReady | Tech Solverzz · Finals
 
-BriefReady helps freelancers turn informal client requests into an editable brief, checklist and prioritized follow-up. It runs locally in the browser.
+BriefReady helps freelancers turn informal client requests into an editable brief, checklist and prioritized follow-up. Guest mode runs entirely in the browser. The hosted version adds accounts, sync and client links.
+
+## What changed for the finals
+
+- **Faster loading.** The page went from 6.3 MB to 1.2 MB, about 0.6 MB compressed.
+- **Better reading of real messages.** It understands 50k, 2 lakh, ranges, “members can book classes”, features of an old site, and common Hinglish and basic Hindi phrases.
+- **Hosted accounts.** Password plus authenticator app, one-time recovery codes, and projects encrypted with a key derived from the password.
+- **Sync.** Signed-in devices check for changes about every six seconds. If two devices save at once, the changes are merged. Within a single project, the newer edit wins.
+- **Client link.** A client opens a private page without an account, answers the open questions and approves the exact wording.
+- **Signed approval receipt.** The server signs the brief’s fingerprint, the typed name and the time (Ed25519). Verify receipt shows if the wording has changed.
+- **WhatsApp and Gmail.** Import an exported WhatsApp chat, and open a filled-in WhatsApp or Gmail message.
+- **Backup.** Download and restore the whole project library.
 
 ## Run the demo
 
-Open BriefReady.html in Edge or Chrome. This is a complete, offline copy of the production build. Use New review to paste one English request (up to 15,000 characters). Clear data after using shared devices.
+Open index.html in the repository root in Edge or Chrome. This is a complete, offline copy of the production build. Use New review to paste one English or Hinglish request (up to 15,000 characters). Clear data after using shared devices.
 
 ## 90-second judge walkthrough
 
@@ -30,7 +41,7 @@ Choose New review to create a separate project. Pick General, Website, Mobile ap
 - Risks shows possible conflicting dates, budgets, page counts and contested features, plus missing decisions and their possible impact. Check new scope against the last approved snapshot, or the first saved version if no approval exists. Added work is a review prompt. The client may already have agreed to it.
 - Compare shows the changes in confirmed evidence, open decisions, editable fields, checklist and selected questions. Use the dropdown to compare with an earlier version.
 - History creates manual checkpoints and keeps snapshots before reanalysis. Restoring makes a new draft. Inline edits are autosaved, so save a checkpoint before a series of edits you might want to undo.
-- Approval records confirmation already received from the client. Include the name, channel and reference. It is a manual record without identity verification or a digital signature. Editing an approved version archives that approval and starts a draft.
+- Approval records confirmation already received from the client. A client link gives a server-signed receipt. You can also type in a confirmation yourself, which is a manual record without a signature. Neither verifies legal identity. Editing an approved version archives that approval and starts a draft.
 - Export PDF downloads the current brief, checklist and selected questions. The approval name, date and channel appear when approved. The internal note stays private. Review the PDF before sharing. Unsupported font lines use local browser rendering.
 
 Try replying to the bakery sample with “The menu is view-only. Add checkout and a chatbot. Budget is $800. Launch May 8.” Then add “Budget is $950. Launch May 10.” Inspect Risks, Compare and History. These are fictional demo inputs.
@@ -38,7 +49,6 @@ Try replying to the bakery sample with “The menu is view-only. Add checkout an
 The app migrates existing drafts to a project library. Browser storage and the local server have finite capacity. Watch the save indicator before leaving. A PDF is a readable export and cannot restore the full project history.
 
 Codex generated these additions using React, TypeScript and pdf-lib. Run node tools-browser.cjs after building with Playwright and Edge available for a demonstration with test data. The script creates example.pdf and screenshots in the working directory.
-
 
 ## Source and deployment
 
@@ -51,52 +61,56 @@ npm run build
 npm start
 ```
 
-The production artifact is dist/index.html. It contains the scripts, styles, icons, notices and font. Open http://127.0.0.1:43871/ for local accounts. See ACCOUNTS.md. For guest-only static hosting, publish only the HTML file. Never publish the data folder. To reproduce the browser tests with Microsoft Edge installed, run npm install --no-save --package-lock=false playwright followed by node browser.cjs after building. The script writes desktop and mobile screenshots in the working directory.
+The production artifact is dist/index.html. It contains the scripts, styles, icons, notices and font. Open http://127.0.0.1:43871/ for local accounts. See ACCOUNTS.md. For the hosted version, deploy this Source folder to Vercel with vercel.json, a Postgres DATABASE_URL and BRIEFREADY_KEY (64 random hex characters, kept secret and never changed). To try the hosted version locally with a temporary in-memory database, run npx vite build and then node cloud/dev.mjs. For guest-only static hosting, publish only the HTML file. Never publish the data folder. To reproduce the browser tests with Microsoft Edge installed, run npm install --no-save --package-lock=false playwright followed by node browser.cjs after building. The script writes desktop and mobile screenshots in the working directory.
 
 ## Architecture and plan alignment
 
 - React 18 and TypeScript handle state, editable fields, dialogs, filtering and quote navigation in src/main.tsx. Tailwind 3, custom CSS and Lucide React implement the responsive workspace. Geist and Newsreader are bundled locally via Fontsource. The 3D project folder uses CSS perspective and inline SVG in src/Desk.tsx. The Reduce motion preference under How it works, or a device preference for reduced motion, disables the animations and cursor trail.
-- src/analyze.ts uses deterministic English patterns, clause context, conflict checks and gap rules. It binds each nonmissing finding to an exact substring. Its vocabulary and examples draw on the Round 1 plan, event brief and synthetic fixtures.
+- src/analyze.ts is rule-based text analysis, not a trained language model. It uses deterministic English, Hinglish and basic Hindi patterns, clause context, conflict checks and gap rules. It binds each nonmissing finding to an exact substring. Its vocabulary and examples draw on the Round 1 plan, event brief and synthetic fixtures.
 - src/model.ts builds drafts from confirmed phrases, ranks and selects questions, and serializes text and Markdown. Replies append evidence and rebuild the model. One prior snapshot in memory supports undo until another analysis or reload.
 - All three planned improvements are available. Bidirectional navigation connects quotes to findings. Reply review updates recognized decisions. Chat, email and Markdown exports use the same edited state.
 - Vite and vite-plugin-singlefile produce the standalone file. TypeScript checks the build. Vitest and Playwright cover the model and browser behavior. See package-lock.json for dependencies and THIRD-PARTY.txt for distribution notices.
-- No inference APIs, hosted AI models, analytics, external backend or downloaded training data are used. In guest mode, browser localStorage holds the project library unencrypted where supported. Clipboard and Blob downloads are explicit user actions. Clear data does not erase downloaded files or clipboard contents.
+- cloud/app.ts is the hosted backend: accounts, sync, client links and receipts. api/[route].ts connects it to Vercel and Postgres. cloud/app.test.ts runs it against an in-process Postgres.
+- No inference APIs, hosted AI models, analytics or downloaded training data are used. Guest mode does not contact a backend. In guest mode, browser localStorage holds the project library unencrypted where supported. Clipboard and Blob downloads are explicit user actions. Clear data does not erase downloaded files or clipboard contents.
 
 ## Validation and limits
 
-All 26 Vitest cases passed in the development run. An automated Edge run checked navigation, reply updates, undo, restoring saved edits, checklist toggles, clipboard API success feedback, downloaded Markdown contents, clearing and new input. All four tabs passed page width checks at 360, 768, 900 and 1280 CSS pixels. Clipboard feedback checks API success without reading the system clipboard. The phone layout was checked in emulation. These are software tests. No human testing results are claimed.
+All 49 Vitest cases passed in the finals development run. An Edge run with two signed-in browsers and a phone-sized client checked sign-up with 2FA, sync, client answers, a turned-off link, approval, receipt verification and PDF export against a local copy of the backend.
 
-English rules can miss unfamiliar phrasing, confuse distinct milestones and fail to interpret complex negation. Dates are matched as text. Quote matching verifies the wording, not the interpretation. Verify the draft manually. Changes to a quote status rebuild the output but do not recompute every related gap. Reply analysis can replace edits. Future work includes field-level merges and evaluating more real requests with consent.
+The benchmark in benchmark/ has 34 labelled messages (24 English, 10 Hinglish or Hindi). The rules find 89 of 91 English facts and 36 of 38 Hinglish or Hindi facts. The Round 2 rules found 60 and 22. **These messages were written for this project with AI help and the rules were tuned while using them, so this is a regression check, not a measure of real-world accuracy.** Run node benchmark/run.ts to repeat it.
+
+Earlier Round 2 checks follow. An automated Edge run checked navigation, reply updates, undo, restoring saved edits, checklist toggles, clipboard API success feedback, downloaded Markdown contents, clearing and new input. All four tabs passed page width checks at 360, 768, 900 and 1280 CSS pixels. Clipboard feedback checks API success without reading the system clipboard. The phone layout was checked in emulation. These are software tests. No human testing results are claimed.
+
+Known limits: other languages are not supported. There is no live co-editing; sync takes a few seconds and one account is used per workspace. Approval receipts prove the wording and time, not who typed the name. WhatsApp and Gmail open a message for you to send; BriefReady does not read or send messages itself. There is no password reset. Guest projects still live in one browser, so use an account or a backup.
+
+The rules can miss unfamiliar phrasing, confuse distinct milestones and fail to interpret complex negation. Dates are matched as text. Quote matching verifies the wording, not the interpretation. Verify the draft manually. Changes to a quote status rebuild the output but do not recompute every related gap. Reply analysis can replace edits. Future work includes field-level merges and evaluating more real requests with consent.
 
 ## Before submitting
 
 Verify the organizer's build window and AI rules. Publish eligible source and truthful history to a judge-accessible repository or obtain approval for an alternative. Test access from a signed-out session. No hosting or repository publication is included here.
 
-**AI disclosure draft** — OpenAI Codex adapted the previous AI-assisted vanilla JavaScript prototype and generated the React interface, local analysis rules, export logic, test scripts and documentation using the event problem statement and the Tech Solverzz Round 1 plan. Codex ran automated tests and revised conflict handling. Add any other assistance and describe your own subsequent work accurately.
+**AI disclosure draft** — OpenAI Codex adapted the previous AI-assisted vanilla JavaScript prototype and generated the React interface, local analysis rules, export logic, test scripts and documentation using the event problem statement and the Tech Solverzz Round 1 plan. Codex ran automated tests and revised conflict handling. Claude Code (Anthropic) wrote the finals changes listed at the top, including the rules, hosted backend, client page, tests and benchmark messages. Add any other assistance and describe your own subsequent work accurately.
 
 ### Contribution log to complete
 
 These are planned roles from Round 1. Record only work each member actually carried out and attach evidence.
 
-| Member | Planned area | Actual contribution and evidence |
-|---|---|---|
-| S Leana Gowri Shankar | Lead and UI | Pending |
-| V. Kumaragurubaran | Extraction | Pending |
-| Naga Dharshini | Design | Pending |
-| Levin E | State and export | Pending |
-| Nethra P | Research | Pending |
-| C Kishothadaman | Documentation and QA | Pending |
+| Member                | Planned area         | Actual contribution and evidence |
+| --------------------- | -------------------- | -------------------------------- |
+| S Leana Gowri Shankar | Lead and UI          | Pending                          |
+| V. Kumaragurubaran    | Extraction           | Pending                          |
+| Naga Dharshini        | Design               | Pending                          |
+| Levin E               | State and export     | Pending                          |
+| Nethra P              | Research             | Pending                          |
+| C Kishothadaman       | Documentation and QA | Pending                          |
 
 ### Usability test sheet
 
 Ask 3–5 consenting freelancers or student teams to use fictional messages. Ask each to identify an unsupported assumption, find the original quote, add a deadline and copy a client message without coaching. Time the task and ask which status they found least clear. Capture one row per session.
 
 | Anonymous ID / date | Time | Tasks completed | Misclassification or friction | Feedback with consent | Change and retest |
-|---|---|---|---|---|---|
-| | | | | | |
-
-
-
+| ------------------- | ---- | --------------- | ----------------------------- | --------------------- | ----------------- |
+|                     |      |                 |                               |                       |                   |
 
 ## Theme switch
 
@@ -107,16 +121,14 @@ The interface in src/studio.css uses paper textures, translucent surfaces and ba
 Codex adapted the AI-generated Aurora and Ink Pulse concepts as original SVG mouse cursors with canvas trails. The cursor images are bundled offline. Reduced motion disables trails. Editing fields use a text cursor.
 The workspace includes an interactive folder that opens Projects. Codex generated the 3D folder, animated stationery and view transitions. Choose the pencil beside the title to name a project. The name is saved locally and included in the exported project brief. Codex generated the workspace styling, naming feature and associated browser checks.
 
-
 The optional local account server, QR enrollment UI and related tests were generated by Codex. Run node accounts-browser.cjs after building with Playwright available for an isolated Edge check of registration, authenticator login, recovery login, sign-out and guest separation. The sample account is temporary. See ACCOUNTS.md for limitations and storage details.
 Existing guest storage keys and account data are retained for compatibility.
 
-
 ## Glass workspace
 
-The AI-generated room photograph in src/room.png is bundled into the offline build. Codex implemented the lighting, entrance sequence, moving glass edge and layered file animation using CSS and React. The two user-supplied GIFs informed the design and are not distributed with the app.
+The AI-generated room photograph in src/room.webp is bundled into the offline build. Codex implemented the lighting, entrance sequence, moving glass edge and layered file animation using CSS and React. The two user-supplied GIFs informed the design and are not distributed with the app.
 
 Open Projects by selecting the folder. Move a pointer over it to tilt the cover. Select one of the four swatches below it to choose the finish. The finish is a local display preference, separate from project content. Use Show annotations beneath the original request to display solid and dashed underlines.
 
 Device motion preferences or Reduce motion in How it works turn off the entrance sequence, folder motion, pointer trail and liquid theme transition.
-The light theme uses a separate AI-generated daylight image of the room, bundled in src/daylight.png. The night background and daylight background work offline. Use the sun or moon in the top bar to switch between them.
+The light theme uses a separate AI-generated daylight image of the room, bundled in src/daylight.webp. The night background and daylight background work offline. Use the sun or moon in the top bar to switch between them.

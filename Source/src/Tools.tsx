@@ -31,6 +31,7 @@ import {
 } from "./projects";
 import { downloadBrief } from "./pdf";
 import { Backup } from "./Share";
+import { ClientLink, ReceiptCheck } from "./Client";
 import "./tools.css";
 export const tools = [
   "Projects",
@@ -194,7 +195,11 @@ export function ToolBody({
   open,
   change,
   say,
+  keep,
+  online,
 }: {
+  keep: (p: Project) => void;
+  online: boolean;
   say: (v: string) => void;
   action: string;
   book: Book;
@@ -605,9 +610,18 @@ export function ToolBody({
           {new Date(p.approval.at).toLocaleString()}
         </p>
         <p>{p.approval.note}</p>
+        {p.approval.receipt && (
+          <ReceiptCheck
+            receipt={p.approval.receipt}
+            brief={format(r, "Concise chat", "Draft brief")}
+          />
+        )}
         <p>
-          This is a local record of confirmation. A change to the brief will
-          create a draft and preserve this approved version.
+          {p.approval.receipt
+            ? "The client approved this exact wording through your private link. The receipt proves the wording and time, not the person’s legal identity."
+            : "This is a record you entered yourself."}{" "}
+          A change to the brief will create a draft and preserve this approved
+          version.
         </p>
         <button
           className="btn"
@@ -618,66 +632,72 @@ export function ToolBody({
       </div>
     );
   return (
-    <form
-      className="tool-body"
-      onSubmit={(e) => {
-        e.preventDefault();
-        if (name.trim() && note.trim())
-          commit({
-            ...p,
-            approval: {
-              name: name.trim(),
-              channel,
-              note: note.trim(),
-              at: new Date().toISOString(),
-            },
-            time: Date.now(),
-          });
-      }}
-    >
-      <p>
-        Record confirmation you have received for v{history.length + 1}. This
-        local record does not verify identity or send anything.
-      </p>
-      <details>
-        <summary>Review the exact brief</summary>
-        <pre>{format(r, "Concise chat")}</pre>
-      </details>
-      <label className="tool-field">
-        Client or approver
-        <input
-          required
-          maxLength={100}
-          value={name}
-          onChange={(e) => who(e.target.value)}
-        />
-      </label>
-      <label className="tool-field">
-        Confirmation channel
-        <select value={channel} onChange={(e) => via(e.target.value)}>
-          {["Email", "Chat", "Meeting", "Signed document", "Other"].map((k) => (
-            <option key={k}>{k}</option>
-          ))}
-        </select>
-      </label>
-      <label className="tool-field">
-        Confirmation note or reference
-        <textarea
-          required
-          maxLength={800}
-          placeholder="What was approved? Include any exceptions."
-          value={note}
-          onChange={(e) => write(e.target.value)}
-        />
-      </label>
-      <label className="attest">
-        <input required type="checkbox" />I received approval for this version,
-        including its {s.total - s.done} open findings.
-      </label>
-      <button className="btn blue" disabled={!name.trim() || !note.trim()}>
-        <Check />
-        Record approval
-      </button>
-    </form>
+    <>
+      <ClientLink p={p} keep={keep} commit={commit} online={online} say={say} />
+      <form
+        className="tool-body"
+        onSubmit={(e) => {
+          e.preventDefault();
+          if (name.trim() && note.trim())
+            commit({
+              ...p,
+              approval: {
+                name: name.trim(),
+                channel,
+                note: note.trim(),
+                at: new Date().toISOString(),
+              },
+              time: Date.now(),
+            });
+        }}
+      >
+        <p>
+          <strong>Or record it yourself.</strong> Enter confirmation you have
+          received for v{history.length + 1}. This does not verify identity or
+          send anything.
+        </p>
+        <details>
+          <summary>Review the exact brief</summary>
+          <pre>{format(r, "Concise chat")}</pre>
+        </details>
+        <label className="tool-field">
+          Client or approver
+          <input
+            required
+            maxLength={100}
+            value={name}
+            onChange={(e) => who(e.target.value)}
+          />
+        </label>
+        <label className="tool-field">
+          Confirmation channel
+          <select value={channel} onChange={(e) => via(e.target.value)}>
+            {["Email", "Chat", "Meeting", "Signed document", "Other"].map(
+              (k) => (
+                <option key={k}>{k}</option>
+              ),
+            )}
+          </select>
+        </label>
+        <label className="tool-field">
+          Confirmation note or reference
+          <textarea
+            required
+            maxLength={800}
+            placeholder="What was approved? Include any exceptions."
+            value={note}
+            onChange={(e) => write(e.target.value)}
+          />
+        </label>
+        <label className="attest">
+          <input required type="checkbox" />I received approval for this
+          version, including its {s.total - s.done} open findings.
+        </label>
+        <button className="btn blue" disabled={!name.trim() || !note.trim()}>
+          <Check />
+          Record approval
+        </button>
+      </form>
+    </>
   );
 }

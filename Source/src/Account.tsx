@@ -4,38 +4,75 @@ import { QRCodeSVG } from "qrcode.react";
 import { ShieldCheck, UserRound, X, LogOut } from "lucide-react";
 import type { Review } from "./model";
 import "./account.css";
-export type Session = { name?: string; expires?: number; review?: Review };
-const local =
+export type Session = {
+  name?: string;
+  expires?: number;
+  review?: Review;
+  rev?: number;
+};
+export const local =
   location.hostname === "127.0.0.1" &&
   location.protocol === "http:" &&
   ["43871", "43872"].includes(location.port);
+/** The deployed site has accounts at /api. A page opened from disk does not. */
+export const hosted = !local && location.protocol.startsWith("http");
+const flag = "briefready.signedIn";
+const remember = (on: boolean) => {
+  try {
+    if (on) localStorage.setItem(flag, "1");
+    else localStorage.removeItem(flag);
+  } catch {}
+};
+export class ApiError extends Error {
+  status: number;
+  constructor(message: string, status: number) {
+    super(message);
+    this.status = status;
+  }
+}
 type Result = Session & {
   secret?: string;
   uri?: string;
   ticket?: string;
   codes?: string[];
 };
-export async function api(path: string, body: unknown = {}): Promise<Result> {
+export async function api<T = Result>(
+  path: string,
+  body: unknown = {},
+): Promise<T> {
   const response = await fetch("/api/" + path, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
   });
-  const result = await response.json();
-  if (!response.ok) {
-    if (response.status === 401 && path === "save") location.reload();
-    throw Error(result.error || "Please try again.");
+  const result = await response.json().catch(() => null);
+  if (!response.ok || !result) {
+    if (response.status === 401 && ["save", "pull"].includes(path))
+      location.reload();
+    throw new ApiError(
+      result?.error || "Accounts are unavailable here. Guest mode still works.",
+      response.status,
+    );
   }
   return result;
 }
 export async function current(): Promise<Session> {
-  if (!local) return {};
-  return api("session");
+  if (local) return api("session");
+  let known = false;
+  try {
+    known = localStorage.getItem(flag) === "1";
+  } catch {}
+  if (!hosted || !known) return {};
+  const session = await api("session");
+  if (!session.name) remember(false);
+  return session;
 }
 export function Account({
   session,
   flush,
+  adopt,
 }: {
+  adopt: () => void;
   session: Session;
   flush: () => Promise<void>;
 }) {
@@ -87,6 +124,7 @@ export function Account({
       if (session.name) {
         await flush();
         await api("logout");
+        remember(false);
         location.reload();
         return;
       }
@@ -98,10 +136,12 @@ export function Account({
       } else if (enroll) {
         const info = await api("verify", { ticket: setup.ticket, code });
         otp("");
+        remember(true);
         data(info);
         show("Recovery codes");
       } else {
         await api("login", { name, password, code });
+        remember(true);
         location.reload();
       }
     } catch (e) {
@@ -129,7 +169,7 @@ export function Account({
       <dialog
         ref={dialog}
         className="account-box"
-        aria-label="Local account"
+        aria-label="Account"
         onCancel={(e) => {
           e.preventDefault();
           close();
@@ -144,7 +184,7 @@ export function Account({
             <X />
           </button>
         </div>
-        {!local ? (
+        {!local && !hosted ? (
           <>
             <p>
               Accounts and two-factor authentication run on the local BriefReady
@@ -191,13 +231,27 @@ export function Account({
                   Signed in as <strong>{session.name}</strong> · 2FA enabled
                 </p>
                 <p>
-                  Your review is saved on this computer. This session ends at{" "}
+                  {hosted
+                    ? "Your projects are encrypted and sync to every device you sign in on. This session ends at "
+                    : "Your review is saved on this computer. This session ends at "}
                   {new Date(session.expires!).toLocaleTimeString([], {
                     hour: "2-digit",
                     minute: "2-digit",
                   })}
                   . Signing out returns you to guest mode.
                 </p>
+                {hosted && (
+                  <button
+                    type="button"
+                    className="auth-link"
+                    onClick={() => {
+                      adopt();
+                      close();
+                    }}
+                  >
+                    Copy this browser’s guest projects to my account
+                  </button>
+                )}
               </>
             ) : enroll ? (
               <>
@@ -219,8 +273,12 @@ export function Account({
               <>
                 <p>
                   {login
-                    ? "Access your saved review on this computer."
-                    : "Create a local workspace with two-factor authentication. You’ll need an authenticator app. Guest reviews stay separate."}
+                    ? hosted
+                      ? "Open your projects on any device."
+                      : "Access your saved review on this computer."
+                    : hosted
+                      ? "Create an account with two-factor authentication. You’ll need an authenticator app. There is no password reset, so keep your password safe."
+                      : "Create a local workspace with two-factor authentication. You’ll need an authenticator app. Guest reviews stay separate."}
                 </p>
                 <label>
                   Username

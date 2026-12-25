@@ -17,7 +17,16 @@ import {
   tools,
   PDFButton,
 } from "./Tools";
-import { Account, current, api, type Session } from "./Account";
+import {
+  Account,
+  ApiError,
+  api,
+  current,
+  hosted,
+  type Session,
+} from "./Account";
+import { ClientPage, clientToken } from "./Client";
+import { merge } from "./transfer";
 import { Intro, canPlayIntro } from "./Intro";
 import { Cursor } from "./Cursor";
 import { Desk, FoldMark, TabRule } from "./Desk";
@@ -99,9 +108,14 @@ function restore(): Review {
 function App({ session }: { session: Session }) {
   const [opening, setOpening] = useState(canPlayIntro);
   const finishIntro = useCallback(() => setOpening(false), []);
-  const [book, store] = useState<Book>(() =>
-    migrate(session.name ? session.review : restore()),
-  );
+  const [book, store] = useState<Book>(() => {
+    if (!session.name || !hosted)
+      return migrate(session.name ? session.review : restore());
+    // A new device opens the project edited last.
+    const projects = session.review ? migrate(session.review).projects : [];
+    const last = [...projects].sort((a, b) => b.time - a.time)[0];
+    return { active: last?.id || "", projects };
+  });
   const [previous, undo] = useState<Project | null>(null);
   const [preset, choose] = useState<Preset>("General");
   const [title, rename] = useState("");
@@ -162,15 +176,85 @@ function App({ session }: { session: Session }) {
     (q) => q.checked && q.text.trim(),
   ).length;
   const saving = useRef(Promise.resolve());
+  const cloud = hosted && !!session.name;
+  const rev = useRef(session.rev || 0);
+  const latest = useRef(book);
+  latest.current = book;
+  // What the server holds, so a change pulled from it is not saved back.
+  const synced = useRef(
+    session.review ? JSON.stringify(migrate(session.review).projects) : "",
+  );
+  function receive(remote: Review & { library?: Book }) {
+    const incoming = migrate(remote);
+    const clean = JSON.stringify(latest.current.projects) === synced.current;
+    const next = clean
+      ? {
+          projects: incoming.projects,
+          active: incoming.projects.some((x) => x.id === latest.current.active)
+            ? latest.current.active
+            : incoming.active,
+        }
+      : merge(latest.current, incoming);
+    synced.current = JSON.stringify(incoming.projects);
+    store(next);
+    undo(null);
+  }
+  async function upload() {
+    if (!cloud) {
+      await api("save", { name: session.name, review: payload });
+      return;
+    }
+    let library = book;
+    for (let tries = 0; ; tries++) {
+      try {
+        const done = await api("save", {
+          name: session.name,
+          rev: rev.current,
+          review: { messages: [], library },
+        });
+        rev.current = done.rev!;
+        synced.current = JSON.stringify(library.projects);
+        if (library !== book) store((now) => merge(now, library));
+        return;
+      } catch (e) {
+        if (!(e instanceof ApiError) || e.status !== 409 || tries > 3) throw e;
+        const remote = await api("pull", { rev: rev.current });
+        rev.current = remote.rev!;
+        if (remote.review) library = merge(library, migrate(remote.review));
+      }
+    }
+  }
+  useEffect(() => {
+    if (!cloud) return;
+    let busy = false;
+    const pull = async () => {
+      if (busy || document.hidden) return;
+      busy = true;
+      try {
+        await saving.current.catch(() => {});
+        const seen = rev.current;
+        const remote = await api("pull", { rev: seen });
+        if (remote.review && rev.current === seen) {
+          rev.current = remote.rev!;
+          receive(remote.review);
+        }
+      } catch {
+      } finally {
+        busy = false;
+      }
+    };
+    const id = setInterval(pull, 6000);
+    document.addEventListener("visibilitychange", pull);
+    return () => {
+      clearInterval(id);
+      document.removeEventListener("visibilitychange", pull);
+    };
+  }, []);
   const [writing, setWriting] = useState(false);
   function flush() {
     if (!session.name) return Promise.resolve();
     setWriting(true);
-    const job = saving.current
-      .catch(() => {})
-      .then(async () => {
-        await api("save", { name: session.name, review: payload });
-      });
+    const job = saving.current.catch(() => {}).then(upload);
     saving.current = job;
     job.then(
       () => {
@@ -190,6 +274,7 @@ function App({ session }: { session: Session }) {
   }
   useEffect(() => {
     if (session.name) {
+      if (cloud && JSON.stringify(book.projects) === synced.current) return;
       setWriting(true);
       const id = setTimeout(() => {
         void flush();
@@ -667,7 +752,9 @@ function App({ session }: { session: Session }) {
                     ? "Saving…"
                     : local
                       ? session.name
-                        ? "Saved to account"
+                        ? cloud
+                          ? "Synced"
+                          : "Saved to account"
                         : "Saved locally"
                       : "Not saved"}
                 </span>
@@ -679,7 +766,15 @@ function App({ session }: { session: Session }) {
                   <HelpCircle />
                 </button>
                 <Theme />
-                <Account session={session} flush={flush} />
+                <Account
+                  session={session}
+                  flush={flush}
+                  adopt={() => {
+                    const guest = migrate(restore());
+                    change(merge(book, guest));
+                    toast("Guest projects copied");
+                  }}
+                />
                 <button
                   className="btn blue"
                   onClick={() => start("New review")}
@@ -860,7 +955,9 @@ function App({ session }: { session: Session }) {
                   <div className="privacy">
                     <LockKeyhole />
                     {session.name
-                      ? "Local account · 2FA enabled"
+                      ? cloud
+                        ? "Encrypted account · 2FA enabled"
+                        : "Local account · 2FA enabled"
                       : "Guest review on this device"}
                     <button onClick={() => start("Clear data")}>
                       Clear data
@@ -972,6 +1069,8 @@ function App({ session }: { session: Session }) {
             change={change}
             book={book}
             say={toast}
+            keep={put}
+            online={cloud}
           />
         ) : action === "Rename project" ? (
           <form
@@ -1154,16 +1253,30 @@ function App({ session }: { session: Session }) {
   );
 }
 const root = createRoot(document.getElementById("root")!);
-current()
-  .then((session) => root.render(<App session={session} />))
-  .catch(() =>
-    root.render(
-      <main className="wrap py-12">
-        <h2>Local server unavailable</h2>
-        <p>Restart BriefReady and reload this page.</p>
-        <button className="btn mt-4" onClick={() => location.reload()}>
-          Retry
-        </button>
-      </main>,
-    ),
-  );
+addEventListener("hashchange", () => {
+  if (location.hash.startsWith("#client=")) location.reload();
+});
+const link = clientToken();
+if (link) root.render(<ClientPage token={link} />);
+else
+  current()
+    .then((session) => root.render(<App session={session} />))
+    .catch(() =>
+      root.render(
+        <main className="wrap py-12">
+          <h2>
+            {hosted
+              ? "Your account is unavailable"
+              : "Local server unavailable"}
+          </h2>
+          <p>
+            {hosted
+              ? "Check your connection and try again. Your saved projects are safe."
+              : "Restart BriefReady and reload this page."}
+          </p>
+          <button className="btn mt-4" onClick={() => location.reload()}>
+            Retry
+          </button>
+        </main>,
+      ),
+    );
