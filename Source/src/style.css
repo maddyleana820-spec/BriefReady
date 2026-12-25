@@ -3,19 +3,11 @@
 @tailwind utilities;
 
 @font-face {
-  font-family: Geist;
+  font-family: Onest;
   font-style: normal;
   font-weight: 100 900;
   font-display: swap;
-  src: url("@fontsource-variable/geist/files/geist-latin-wght-normal.woff2")
-    format("woff2");
-}
-@font-face {
-  font-family: Newsreader;
-  font-style: normal;
-  font-weight: 200 800;
-  font-display: swap;
-  src: url("@fontsource-variable/newsreader/files/newsreader-latin-standard-normal.woff2")
+  src: url("@fontsource-variable/onest/files/onest-latin-wght-normal.woff2")
     format("woff2");
 }
 :root {
@@ -33,10 +25,10 @@
   --high: #ffeddf;
   --shadow: 0 2px 3px #39281205, 0 7px 20px -14px #39281224;
   --ease: cubic-bezier(0.19, 0.83, 0.2, 1);
-  --serif: Newsreader, Georgia, serif;
+  --serif: Onest, "Segoe UI", sans-serif;
   --mono: "SFMono-Regular", Consolas, "Liberation Mono", monospace;
   font:
-    400 15px/1.5 Geist,
+    400 15px/1.5 Onest,
     "Segoe UI",
     sans-serif;
   letter-spacing: -0.013em;

@@ -51,9 +51,9 @@ function spine(text: string, status: Status, dark: boolean) {
   c.height = 128;
   const g = c.getContext("2d")!;
   const ghost = status === "Missing";
-  g.fillStyle = ghost ? (dark ? "#ffd9df" : "#8a2f45") : "#ffffff";
+  g.fillStyle = ghost ? (dark ? "#f6f4f1" : "#3d3c3a") : "#ffffff";
   if (status === "Unclear") g.fillStyle = "#2b1a02";
-  g.font = "600 70px Geist Variable, Geist, system-ui, sans-serif";
+  g.font = "600 70px Onest, system-ui, sans-serif";
   g.textBaseline = "middle";
   let t = text;
   while (g.measureText(t).width > 860 && t.length > 4) t = t.slice(0, -2);
@@ -217,12 +217,12 @@ export function createStage(
       s.file.status === "Confirmed"
         ? view!.color
         : s.file.status === "Unclear"
-          ? "#f0a63a"
+          ? "#df8f55"
           : view!.dark
-            ? "#3a2f4d"
+            ? "#33312e"
             : "#ffffff",
     );
-    s.edge?.material.color.set(view!.dark ? "#ffc4ce" : "#a8435a");
+    s.edge?.material.color.set(view!.dark ? "#b9b3ab" : "#55524d");
   }
   function clear() {
     for (const s of slabs) {

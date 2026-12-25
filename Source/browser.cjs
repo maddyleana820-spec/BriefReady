@@ -60,8 +60,8 @@ const { chromium } = require("playwright"),
         return icon.naturalWidth;
       });
     assert.equal(await inspectCursor(), 24);
-    await p.mouse.move(455, 280);
-    await p.mouse.move(365, 245, { steps: 4 });
+    await p.mouse.move(455, 30);
+    await p.mouse.move(365, 45, { steps: 4 });
     await p.locator(".pointer-trail").waitFor({ state: "visible" });
     await p.locator(".pointer-trail").waitFor({ state: "hidden" });
     await click("Switch to dark mode");

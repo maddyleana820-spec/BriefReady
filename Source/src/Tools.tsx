@@ -32,7 +32,6 @@ import {
 import { downloadBrief } from "./pdf";
 import { Backup } from "./Share";
 import { ClientLink, ReceiptCheck } from "./Client";
-import "./tools.css";
 export const tools = [
   "Projects",
   "Brief readiness",
@@ -122,7 +121,9 @@ export function Toolbar({
           />
         </svg>
         <span>
-          <strong>{stats.value}% ready</strong>
+          <strong>
+            <span>{stats.value}%</span> ready
+          </strong>
           <small>
             {p.preset} · {stats.done}/{stats.total} confirmed
           </small>

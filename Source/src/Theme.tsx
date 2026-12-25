@@ -1,7 +1,6 @@
 import { liquid } from "./liquid";
 import { useState, useRef } from "react";
 import { Moon, Sun } from "lucide-react";
-import "./theme.css";
 
 const key = "briefready.theme";
 function read() {

@@ -56,8 +56,8 @@ export function Cursor() {
         Math.hypot(points[18].x - x, points[18].y - y) / 46,
       );
       const colors = dark
-        ? ["#02050e", "#101628", "#030714"]
-        : ["#09cfc1", "#5368ff", "#a23bfd"];
+        ? ["#cf8047", "#f0b48a", "#97501f"]
+        : ["#cf8047", "#b15f2c", "#0a0a0a"];
       for (let j = 0; j < 3; j++) {
         const path = new Path2D();
         const tail: number[][] = [];
@@ -85,7 +85,7 @@ export function Cursor() {
         path.closePath();
         ctx.globalAlpha = alpha * distance * (dark ? 0.94 : 0.72);
         ctx.fillStyle = colors[j];
-        ctx.strokeStyle = dark ? "#a7ccff" : "#ffffff";
+        ctx.strokeStyle = dark ? "#ffe6d3" : "#ffffff";
         ctx.lineWidth = dark ? 0.8 : 0.5;
         ctx.shadowBlur = dark ? 2 : 7;
         ctx.shadowColor = colors[j];
@@ -101,7 +101,7 @@ export function Cursor() {
         !motion.matches ||
         !(e.target instanceof Element) ||
         e.target.closest(
-          "textarea,input,select,dialog,pre,[contenteditable],.ink",
+          "textarea,input,select,dialog,pre,[contenteditable],.ink,.hero",
         ) ||
         e.buttons
       ) {

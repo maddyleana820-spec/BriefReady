@@ -1,4 +1,5 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { FoldMark } from "./Desk";
 
 export function canPlayIntro() {
   return (
@@ -6,106 +7,59 @@ export function canPlayIntro() {
     !matchMedia("(prefers-reduced-motion: reduce)").matches
   );
 }
+const ease = (t: number) => (t < 0.5 ? 4 * t ** 3 : 1 - (-2 * t + 2) ** 3 / 2);
 
-// Use the same header font and folded-paper mark at both ends of the flight.
+/** A dark sheet counts up, then lifts off the page. Any key or click skips it. */
 export function Intro({ done }: { done: () => void }) {
-  const [landing, land] = useState(false);
+  const [n, count] = useState(0);
   const shell = useRef<HTMLDivElement>(null);
-  const mark = useRef<SVGSVGElement>(null);
-
-  useLayoutEffect(() => {
-    const root = shell.current!;
-    const logo = mark.current!;
-    const target = document.querySelector<HTMLElement>(".screen .brand");
-    if (!target) return;
-    const screen = target.closest<HTMLElement>(".screen")!;
-    screen.inert = true;
+  useEffect(() => {
+    const screen = document.querySelector<HTMLElement>(".screen");
+    if (screen) screen.inert = true;
     document.getElementById("screen-scroll")?.scrollTo({ top: 0 });
     const media = matchMedia("(prefers-reduced-motion: reduce)");
-    const stop = () => done();
     const skip = (e: KeyboardEvent) => {
-      if (
-        e.key === "Escape" ||
-        e.key === "Enter" ||
-        e.key === " " ||
-        e.key === "Tab"
-      ) {
-        if (e.key !== "Tab") e.preventDefault();
-        stop();
-      }
+      if (!["Escape", "Enter", " ", "Tab"].includes(e.key)) return;
+      if (e.key !== "Tab") e.preventDefault();
+      done();
     };
-    const start = window.setTimeout(() => {
-      // Read layout before starting the perspective animation on the glass.
-      const dest = target.getBoundingClientRect();
-      const src = logo.getBoundingClientRect();
-      root.style.setProperty(
-        "--dx",
-        dest.left + dest.width / 2 - src.left - src.width / 2 + "px",
-      );
-      root.style.setProperty(
-        "--dy",
-        dest.top + dest.height / 2 - src.top - src.height / 2 + "px",
-      );
-      root.style.setProperty("--shrink", String(dest.width / src.width));
-      land(true);
-    }, 1550);
-    const end = window.setTimeout(stop, 2540);
-    media.addEventListener("change", stop);
-    window.addEventListener("resize", stop);
-    window.addEventListener("keydown", skip);
+    const start = performance.now();
+    let frame = requestAnimationFrame(function step(now) {
+      const t = Math.min(1, Math.max(0, now - start) / 1300);
+      count(Math.round(ease(t) * 100));
+      if (t < 1) frame = requestAnimationFrame(step);
+    });
+    const end = setTimeout(done, 2100);
+    media.addEventListener("change", done);
+    addEventListener("keydown", skip);
     return () => {
-      screen.inert = false;
-      clearTimeout(start);
+      if (screen) screen.inert = false;
+      cancelAnimationFrame(frame);
       clearTimeout(end);
-      media.removeEventListener("change", stop);
-      window.removeEventListener("resize", stop);
-      window.removeEventListener("keydown", skip);
+      media.removeEventListener("change", done);
+      removeEventListener("keydown", skip);
     };
   }, [done]);
-
   return (
     <div
       className="intro"
       ref={shell}
-      data-phase={landing ? "land" : "draw"}
+      data-phase={n === 100 ? "lift" : "count"}
       onClick={done}
     >
-      <div className="intro-wash" aria-hidden="true" />
-      <svg
-        ref={mark}
-        className="intro-logo"
-        viewBox="0 0 640 144"
-        fill="currentColor"
-        role="img"
-        aria-label="BriefReady"
-      >
-        <g
-          transform="translate(1,4) scale(3.4)"
-          strokeWidth=".53"
-          strokeLinejoin="round"
-        >
-          <path pathLength="1" d="M2 11 19 3l18 8-17 8z" />
-          <path pathLength="1" d="M2 11v9l18 8 17-8v-9l-17 8z" />
-          <path pathLength="1" d="M2 23v6l18 8 17-8v-6l-17 8z" />
-          <path className="cut" d="M11 7l18 8" fill="none" strokeWidth="2.4" />
-        </g>
-        <text
-          x="165"
-          y="105"
-          textLength="470"
-          lengthAdjust="spacingAndGlyphs"
-          fontFamily="Geist, sans-serif"
-          fontWeight="570"
-          fontSize="94"
-          letterSpacing="-3.9"
-          strokeLinejoin="round"
-          strokeWidth="1.45"
-        >
-          BriefReady
-        </text>
-      </svg>
+      <div className="intro-name" role="img" aria-label="BriefReady">
+        <FoldMark />
+        BriefReady
+      </div>
+      <div className="intro-count" aria-hidden="true">
+        <i>
+          <i style={{ transform: `scaleX(${n / 100})` }} />
+        </i>
+        <span>From message to brief</span>
+        <b>{String(n).padStart(3, "0")}</b>
+      </div>
       <button type="button" className="skip-intro">
-        Skip intro <span aria-hidden="true">↗</span>
+        Skip intro
       </button>
     </div>
   );

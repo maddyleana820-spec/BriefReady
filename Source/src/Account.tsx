@@ -3,7 +3,6 @@ import { Stationery } from "./Stationery";
 import { QRCodeSVG } from "qrcode.react";
 import { ShieldCheck, UserRound, X, LogOut } from "lucide-react";
 import type { Review } from "./model";
-import "./account.css";
 export type Session = {
   name?: string;
   expires?: number;

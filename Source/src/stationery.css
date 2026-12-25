@@ -12,7 +12,7 @@
   font-size: 13px;
 }
 .page-title h2 {
-  line-height: 1.08 !important;
+  line-height: 1.08;
 }
 .prop {
   --stock: linear-gradient(145deg, #ffaf5a, #ff6924 55%, #ed5014);
@@ -426,7 +426,7 @@ dialog[data-screen="Load sample"] .samplebtn {
     font-size: 12px;
   }
   .page-title h2 {
-    font-size: 27px !important;
+    font-size: 27px;
   }
   .output-actions {
     gap: 5px;

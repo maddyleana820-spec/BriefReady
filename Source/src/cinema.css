@@ -2,7 +2,7 @@
 :root,
 :root.dark {
   --ease: cubic-bezier(0.16, 0.82, 0.24, 1);
-  --serif: Geist, "Segoe UI", sans-serif;
+  --serif: Onest, "Segoe UI", sans-serif;
   --paper: #f2f5fe;
   --inktext: #171d33;
   --gray: #515b74;
@@ -37,7 +37,7 @@
 .room {
   position: fixed;
   inset: 0;
-  background: #10162f url("./room.webp") center center/cover no-repeat;
+  background: #10162f;
   pointer-events: none;
   animation: lights-up 1.8s ease-out backwards;
 }
@@ -173,7 +173,7 @@ footer {
 }
 .eyebrow {
   font:
-    450 12.5px/1.5 Geist,
+    450 12.5px/1.5 Onest,
     sans-serif;
   letter-spacing: 0.01em;
   text-transform: none;
@@ -193,7 +193,7 @@ footer {
 }
 h1 {
   font:
-    425 clamp(40px, 4.5vw, 70px)/1.09 Geist,
+    425 clamp(40px, 4.5vw, 70px)/1.09 Onest,
     sans-serif;
   letter-spacing: -0.064em;
   word-spacing: 0;

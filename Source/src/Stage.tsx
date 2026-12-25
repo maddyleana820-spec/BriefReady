@@ -4,7 +4,6 @@ import type { Finding } from "./analyze";
 import { Desk, FinishPicker, finishes, initialFinish } from "./Desk";
 import { tabs, type Tab } from "./model";
 import { createStage } from "./scene";
-import "./stage.css";
 
 const colors = ["#2456c9", "#323b49", "#0b7476", "#6540c4"];
 const starters = ["Pages", "Features", "Budget", "Launch date", "Content"];
@@ -48,7 +47,7 @@ export function Stage({
     let live = true;
     // Let the page appear first, then build the scene with its font loaded.
     const start = setTimeout(async () => {
-      await document.fonts?.load("600 66px 'Geist Variable'").catch(() => {});
+      await document.fonts?.load("600 66px Onest").catch(() => {});
       if (!live || !host.current) return;
       try {
         stage.current = createStage(host.current, {
@@ -90,7 +89,7 @@ export function Stage({
       tab: tabs.indexOf(tab),
       selected,
       filter,
-      color: colors[finish],
+      color: dark && finish === 1 ? "#666a75" : colors[finish],
       dark,
       still: isStill(),
     });

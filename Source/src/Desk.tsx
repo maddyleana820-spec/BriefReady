@@ -59,11 +59,11 @@ function Clip() {
 export const finishes = ["Glacier", "Graphite", "Lagoon", "Iris"] as const;
 export function initialFinish() {
   try {
-    const value = Number(localStorage.getItem("briefready.finish"));
+    const value = Number(localStorage.getItem("briefready.finish") ?? 1);
     if (Number.isInteger(value) && value >= 0 && value < finishes.length)
       return value;
   } catch {}
-  return 0;
+  return 1;
 }
 export function FinishPicker({
   value,

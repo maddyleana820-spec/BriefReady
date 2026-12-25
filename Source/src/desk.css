@@ -33,7 +33,7 @@
   left: 50%;
   top: 50%;
   transform: translate(-50%, -50%) scale(var(--scale));
-  font-family: "Geist", sans-serif;
+  font-family: Onest, sans-serif;
   perspective: 1100px;
 }
 .desk-shadow {
