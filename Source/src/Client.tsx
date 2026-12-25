@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import {
   Check,
   Copy,
@@ -6,20 +6,18 @@ import {
   MessageCircle,
   RefreshCw,
   ShieldCheck,
+  X,
 } from "lucide-react";
 import { api } from "./Account";
-import { format } from "./model";
+import { PayToggle, QuoteTable, Stages } from "./Money";
 import { nameOf, review, revise, type Project } from "./projects";
+import { paper, priced, quoteText, rupees, stages } from "./quote";
+import { asks, here, nameFile, stateOf, type Change, type Room } from "./room";
+import { sendChange } from "./QuoteTool";
+import { Stage } from "./Stage";
+import { tabs } from "./model";
 import { replyFrom } from "./transfer";
-type Shared = {
-  title: string;
-  brief: string;
-  questions: string[];
-  owner: string;
-  expires: number;
-  answers: { list: string[]; at: string } | null;
-  approval: { name: string; at: string; receipt: string } | null;
-};
+import { Voice } from "./Voice";
 const when = (v: string | number) => new Date(v).toLocaleString();
 const reason = (e: unknown) =>
   e instanceof Error ? e.message : "Try again in a moment.";
@@ -28,23 +26,69 @@ export const clientToken = () =>
 
 /** What the client sees. The token sits after #, so it never reaches server logs. */
 export function ClientPage({ token }: { token: string }) {
-  const [data, set] = useState<Shared>(),
+  const [data, set] = useState<Room>(),
     [answers, write] = useState<string[]>([]),
     [name, sign] = useState(""),
     [agree, tick] = useState(false),
     [busy, wait] = useState(false),
     [error, fail] = useState(""),
     [note, say] = useState("");
+  const known = useRef<Room>(),
+    typed = useRef(answers);
+  typed.current = answers;
+  /** Take the server's copy without losing what is being typed. */
+  function receive(v: Room) {
+    const old = known.current;
+    known.current = v;
+    set(v);
+    if (!old) write(v.answers?.list || v.questions.map(() => ""));
+    else if (
+      old.brief !== v.brief ||
+      old.questions.join() !== v.questions.join()
+    ) {
+      write(
+        v.questions.map((q) => typed.current[old.questions.indexOf(q)] || ""),
+      );
+      tick(false);
+      say("The brief was just updated");
+    }
+  }
   async function load() {
     fail("");
     try {
-      const v = await api<Shared>("share-read", { token });
-      set(v);
-      write(v.answers?.list || v.questions.map(() => ""));
+      receive(await api<Room>("share-read", { token }));
     } catch (e) {
       fail(reason(e));
     }
   }
+  const states = data
+    ? data.questions.map((q, i) => stateOf(q, answers[i]))
+    : [];
+  const shown = states.join();
+  useEffect(() => {
+    if (!known.current) return;
+    // Say which files are filled in, and pick up updates from the freelancer.
+    let live = true;
+    const beat = async () => {
+      if (document.hidden) return;
+      const now = known.current!;
+      try {
+        const v = await (
+          states.length === now.questions.length && !now.approval
+            ? api<Room>("share-live", { token, states })
+            : api<Room>("share-read", { token })
+        ).catch(() => api<Room>("share-read", { token }));
+        if (live) receive(v);
+      } catch {}
+    };
+    const soon = setTimeout(beat, 350),
+      id = setInterval(beat, 4000);
+    return () => {
+      live = false;
+      clearTimeout(soon);
+      clearInterval(id);
+    };
+  }, [shown, !data, !!data?.approval]);
   useEffect(() => {
     document.title = "Project brief — BriefReady";
     void load();
@@ -55,8 +99,8 @@ export function ClientPage({ token }: { token: string }) {
     fail("");
     say("");
     try {
-      const v = await api<Partial<Shared>>(route, { token, ...body });
-      set((d) => d && { ...d, ...v });
+      const v = await api<Partial<Room>>(route, { token, ...body });
+      if (known.current) receive({ ...known.current, ...v });
       say(done);
     } catch (e) {
       fail(reason(e));
@@ -64,6 +108,21 @@ export function ClientPage({ token }: { token: string }) {
       wait(false);
     }
   }
+  // Show a price table only when it says exactly what the signed wording says.
+  const quote =
+    data?.quote && data.brief.endsWith("\n\n" + quoteText(data.quote))
+      ? data.quote
+      : null;
+  const files = (data?.files || []).map((f) => ({
+    label: f.label,
+    status: (f.q >= 0 && states[f.q]) || f.status,
+    question: data!.questions[f.q] || "",
+    quote: "",
+    priority: 1,
+    a: -1,
+    b: -1,
+  }));
+  const [first] = quote ? stages(quote) : [];
   return (
     <>
       <div className="room" aria-hidden="true" />
@@ -86,13 +145,60 @@ export function ClientPage({ token }: { token: string }) {
               </section>
             ) : (
               <>
+                {data.changes.map((c) => (
+                  <ChangeRequest
+                    key={c.id}
+                    c={c}
+                    known={data.approval?.name || name}
+                    busy={busy}
+                    decide={(ok, by) =>
+                      send(
+                        "share-decide",
+                        { id: c.id, ok, name: by },
+                        ok ? "Change approved." : "Change declined.",
+                      )
+                    }
+                  />
+                ))}
                 <section className="card">
                   <h1>{data.title}</h1>
                   <p>
                     Shared by {data.owner} on BriefReady. This private link
                     works until {new Date(data.expires).toLocaleDateString()}.
                   </p>
-                  <pre>{data.brief}</pre>
+                  {files.length > 0 && !data.approval && (
+                    <figure className="client-stage">
+                      <Stage
+                        rows={files}
+                        tab={tabs[0]}
+                        selected={-1}
+                        filter="All"
+                        pick={(i) => {
+                          const q = data.files![i]?.q;
+                          if (q >= 0)
+                            document.getElementById("answer" + q)?.focus();
+                        }}
+                        plain
+                      />
+                      <figcaption>
+                        Solid files are agreed. Answer a question below and its
+                        file turns solid. {data.owner} sees which files are
+                        filled in as you type, and your words when you send
+                        them.
+                      </figcaption>
+                    </figure>
+                  )}
+                  {quote && (
+                    <div className="client-quote">
+                      <h2>Price</h2>
+                      <QuoteTable quote={quote} />
+                      <Stages quote={quote} />
+                    </div>
+                  )}
+                  <details open={!quote}>
+                    <summary>The full brief</summary>
+                    <pre>{data.brief}</pre>
+                  </details>
                 </section>
                 {data.questions.length > 0 && (
                   <form
@@ -108,9 +214,10 @@ export function ClientPage({ token }: { token: string }) {
                       approve.
                     </p>
                     {data.questions.map((q, i) => (
-                      <label className="field" key={i}>
-                        {q}
+                      <div className="field" key={q}>
+                        <label htmlFor={"answer" + i}>{q}</label>
                         <textarea
+                          id={"answer" + i}
                           rows={2}
                           maxLength={1000}
                           disabled={!!data.approval}
@@ -123,7 +230,20 @@ export function ClientPage({ token }: { token: string }) {
                             )
                           }
                         />
-                      </label>
+                        {!data.approval && (
+                          <Voice
+                            compact
+                            value={answers[i] || ""}
+                            onText={(v) =>
+                              write((list) =>
+                                data.questions.map((_, j) =>
+                                  i === j ? v.slice(0, 1000) : list[j] || "",
+                                ),
+                              )
+                            }
+                          />
+                        )}
+                      </div>
                     ))}
                     {!data.approval && (
                       <button
@@ -144,6 +264,14 @@ export function ClientPage({ token }: { token: string }) {
                       {data.approval.name} approved this brief on{" "}
                       {when(data.approval.at)}.
                     </p>
+                    {quote && quote.upi && first.name === "To start" && (
+                      <PayToggle
+                        quote={quote}
+                        sum={first.amount}
+                        what={first.name}
+                        note={data.title}
+                      />
+                    )}
                   </section>
                 ) : (
                   <form
@@ -152,15 +280,15 @@ export function ClientPage({ token }: { token: string }) {
                       e.preventDefault();
                       void send(
                         "share-approve",
-                        { name, agree },
+                        { name, agree, brief: data.brief },
                         "Brief approved.",
                       );
                     }}
                   >
                     <h2>Approve this brief</h2>
                     <p>
-                      If your answers change the project, wait for an updated
-                      link before you approve.
+                      If your answers change the project, wait for the update to
+                      appear on this page before you approve.
                     </p>
                     <label className="tool-field">
                       Your full name
@@ -179,7 +307,10 @@ export function ClientPage({ token }: { token: string }) {
                         checked={agree}
                         onChange={(e) => tick(e.target.checked)}
                       />
-                      I approve the brief exactly as shown above.
+                      I approve the full brief
+                      {quote &&
+                        ` and the total of ${rupees(stages(quote).reduce((n, s) => n + s.amount, 0))}`}
+                      , exactly as shown above.
                     </label>
                     <button
                       className="btn blue mt-4"
@@ -233,8 +364,8 @@ export function ReceiptCheck({
             });
             set(
               r.valid
-                ? "Valid: the signed receipt matches this brief."
-                : "Not valid: the receipt does not match this brief.",
+                ? "Valid: the signed receipt matches this exact wording."
+                : "Not valid: the receipt does not match this wording.",
             );
           } catch (e) {
             set(reason(e));
@@ -248,6 +379,70 @@ export function ReceiptCheck({
   );
 }
 
+function ChangeRequest({
+  c,
+  known,
+  busy,
+  decide,
+}: {
+  c: Change;
+  known: string;
+  busy: boolean;
+  decide: (ok: boolean, name: string) => void;
+}) {
+  const [name, sign] = useState(known);
+  if (c.decision)
+    return (
+      <section className={"card change-card " + (c.decision.ok ? "yes" : "no")}>
+        <h2>
+          {c.decision.ok ? <ShieldCheck /> : <X />} {c.text}
+        </h2>
+        <p>
+          {c.decision.name} {c.decision.ok ? "approved" : "declined"} this
+          change for {rupees(c.total)} on {when(c.decision.at)}.
+        </p>
+      </section>
+    );
+  return (
+    <form
+      className="card change-card"
+      onSubmit={(e) => {
+        e.preventDefault();
+        decide(true, name);
+      }}
+    >
+      <p>Extra work to approve</p>
+      <h2>
+        {c.text} <b>{rupees(c.total)}</b>
+      </h2>
+      <pre>{c.doc}</pre>
+      <label className="tool-field">
+        Your full name
+        <input
+          required
+          maxLength={100}
+          autoComplete="name"
+          value={name}
+          onChange={(e) => sign(e.target.value)}
+        />
+      </label>
+      <div className="flex gap-2 flex-wrap mt-4">
+        <button className="btn blue" disabled={busy || !name.trim()}>
+          <Check /> Approve {rupees(c.total)}
+        </button>
+        <button
+          type="button"
+          className="btn"
+          disabled={busy || !name.trim()}
+          onClick={() => decide(false, name)}
+        >
+          No, leave it out
+        </button>
+      </div>
+    </form>
+  );
+}
+
 /** The freelancer's side: send the link, watch for answers, record approval. */
 export function ClientLink({
   p,
@@ -255,43 +450,24 @@ export function ClientLink({
   commit,
   online,
   say,
+  room: data,
+  problem,
 }: {
   p: Project;
   keep: (p: Project) => void;
   commit: (p: Project) => void;
   online: boolean;
   say: (v: string) => void;
+  room?: Room;
+  problem: string;
 }) {
-  const [data, set] = useState<Shared>(),
-    [busy, wait] = useState(false),
-    [error, fail] = useState("");
-  const brief = format(p.review, "Concise chat", "Draft brief");
+  const [busy, wait] = useState(false),
+    [failed, fail] = useState("");
+  const error = failed || problem;
+  const brief = paper(p);
   const token = p.share?.token;
   const stale = !!p.share && p.share.brief !== brief;
   const url = token && location.origin + location.pathname + "#client=" + token;
-  useEffect(() => {
-    set(undefined);
-    fail("");
-    if (!token || !online) return;
-    let live = true;
-    const read = () =>
-      api<Shared>("share-read", { token }).then(
-        (v) => {
-          if (!live) return;
-          set(v);
-          fail("");
-        },
-        (e) => {
-          if (live) fail(reason(e));
-        },
-      );
-    void read();
-    const id = setInterval(read, 5000);
-    return () => {
-      live = false;
-      clearInterval(id);
-    };
-  }, [token, online]);
   if (!online)
     return (
       <section className="tool-body">
@@ -305,18 +481,34 @@ export function ClientLink({
   async function create() {
     wait(true);
     fail("");
+    const questions = p.review.questions
+      .filter((q) => q.checked && q.text.trim())
+      .slice(0, 30)
+      .map((q) => q.text.trim());
     try {
       const made = await api<{ token: string }>("share-create", {
         title: nameOf(p.review),
         brief,
-        questions: p.review.questions
-          .filter((q) => q.checked && q.text.trim())
-          .slice(0, 30)
-          .map((q) => q.text.trim()),
+        questions,
+        files: p.review.rows
+          .filter((r) => !r.resolved)
+          .slice(0, 120)
+          .map((r) => ({
+            label: nameFile(r).slice(0, 400),
+            status: r.status,
+            q: r.status === "Confirmed" ? -1 : questions.indexOf(asks(r)),
+          })),
+        quote: priced(p.quote) ? p.quote : null,
+        token,
       });
-      if (token) await api("share-revoke", { token }).catch(() => {});
+      const kept = made.token === token;
+      if (token && !kept) {
+        await api("share-revoke", { token }).catch(() => {});
+        for (const x of p.extras || [])
+          if (!x.decision) await sendChange(p, x, made.token);
+      }
       keep({ ...p, share: { token: made.token, brief }, time: Date.now() });
-      say("Client link ready");
+      say(kept ? "The client’s page is updated" : "Client link ready");
     } catch (e) {
       fail(reason(e));
     } finally {
@@ -410,7 +602,12 @@ export function ClientLink({
                     commit({
                       ...revise(
                         p,
-                        review(messages, p.preset, p.review.title),
+                        review(
+                          messages,
+                          p.preset,
+                          p.review.title,
+                          p.review.rows,
+                        ),
                         "Before client answers",
                       ),
                       share: { ...p.share!, applied: data.answers!.at },
@@ -429,8 +626,9 @@ export function ClientLink({
               </strong>
               {stale ? (
                 <p>
-                  The brief changed after this link was sent, so this approval
-                  covers the earlier wording. Send the updated brief.
+                  The brief changed after this approval, so it covers the
+                  earlier wording. Price extra work under Quote, or send the
+                  updated brief for a new approval.
                 </p>
               ) : (
                 <button
@@ -456,8 +654,10 @@ export function ClientLink({
             </section>
           ) : (
             !error && (
-              <p role="status">
-                Waiting for the client. Checks every 5 seconds.
+              <p role="status" className={here(data) ? "here" : ""}>
+                {here(data)
+                  ? `The client is on the page: ${data!.live!.states.filter(Boolean).length} of ${data!.questions.length} questions answered.`
+                  : "Waiting for the client. This updates by itself."}
               </p>
             )
           )}
@@ -471,7 +671,12 @@ export function ClientLink({
           disabled={busy}
           onClick={create}
         >
-          <Link2 /> {url ? "Send updated brief" : "Create client link"}
+          <Link2 />{" "}
+          {url
+            ? data?.approval
+              ? "Create a new link"
+              : "Update the client’s page"
+            : "Create client link"}
         </button>
       )}
     </section>

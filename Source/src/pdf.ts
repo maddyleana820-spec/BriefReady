@@ -1,5 +1,6 @@
 import { PDFDocument, StandardFonts, rgb, type PDFPage } from "pdf-lib";
 import { changes, score, nameOf, type Project } from "./projects";
+import { approvedQuote, extraTotal, priced, quoteText, rupees } from "./quote";
 
 export async function downloadBrief(p: Project, index?: number) {
   const doc = await PDFDocument.create();
@@ -213,6 +214,21 @@ export async function downloadBrief(p: Project, index?: number) {
       await section("Questions for the client");
       for (const q of questions) await text("P" + q.p + "   " + q.text);
     }
+    // The built-in PDF font has no rupee sign.
+    const plain = (v: string) => v.replaceAll("₹", "Rs. ");
+    const quote = p.quote || approvedQuote(p);
+    if (priced(quote)) {
+      room(140);
+      await section("Quote");
+      await text(plain(quoteText(quote).replace(/^Quote\n\n/, "")));
+    }
+    if (p.extras?.length) {
+      await section("Paid changes");
+      for (const x of p.extras)
+        await text(
+          `${x.text}: ${plain(rupees(extraTotal(x)))}, ${x.decision ? (x.decision.ok ? "approved by " : "declined by ") + x.decision.name : "waiting for the client"}`,
+        );
+    }
     if (p.approval) {
       room(90);
       await section("Approval record");
@@ -224,7 +240,10 @@ export async function downloadBrief(p: Project, index?: number) {
           new Date(p.approval.at).toLocaleString(),
       );
       await text(
-        "Manually recorded by the reviewer. No digital signature.",
+        p.approval.receipt
+          ? "Approved on the client's private page. Receipt: " +
+              p.approval.receipt
+          : "Manually recorded by the reviewer. No digital signature.",
         10,
         false,
         muted,

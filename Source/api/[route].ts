@@ -1,5 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import { handle, schema, type Env } from "../cloud/app.js";
+import { claude } from "../cloud/claude.js";
 let ready: Promise<Env> | undefined;
 async function setup(): Promise<Env> {
   const url = process.env.DATABASE_URL,
@@ -14,7 +15,7 @@ async function setup(): Promise<Env> {
       // Two cold starts can create the same table at once.
       if (!["23505", "42P07"].includes(e?.code)) throw e;
     });
-  return { query, key };
+  return { query, key, ai: claude(process.env) };
 }
 export async function POST(request: Request) {
   try {

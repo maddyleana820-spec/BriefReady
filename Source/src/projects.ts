@@ -1,5 +1,6 @@
 import { analyze, samples, type Finding } from "./analyze.js";
 import { build, type Review } from "./model.js";
+import type { Extra, Quote } from "./quote.js";
 
 export const presets = [
   "General",
@@ -82,6 +83,7 @@ export function review(
   messages: string[],
   preset: Preset = "General",
   title = "",
+  previous: Finding[] = [],
 ) {
   const raw = messages.join("\n\n");
   let rows = analyze(raw);
@@ -105,6 +107,15 @@ export function review(
         b: -1,
       });
   }
+  // Findings added by hand or by AI stay while their exact words are still there.
+  for (const x of previous)
+    if (
+      x.added &&
+      !x.resolved &&
+      raw.slice(x.a, x.b) === x.quote &&
+      !rows.some((r) => r.a >= 0 && x.a < r.b && x.b > r.a)
+    )
+      rows.push(x);
   const result = build(messages, rows);
   result.title = title;
   return result;
@@ -121,6 +132,7 @@ export type Revision = {
   review: Review;
   preset: Preset;
   approval?: Approval;
+  quote?: Quote;
   time: number;
 };
 export type Version = Revision & { reason: string };
@@ -128,6 +140,7 @@ export type Project = Revision & {
   id: string;
   versions: Version[];
   share?: Link;
+  extras?: Extra[];
 };
 export type Book = { active: string; projects: Project[] };
 export const uuid = () => crypto.randomUUID();
@@ -150,8 +163,8 @@ export function nameOf(r: Review) {
   );
 }
 export function snapshot(p: Project, reason: string): Version {
-  const { review, preset, approval, time } = p;
-  return { review, preset, approval, time, reason };
+  const { review, preset, approval, quote, time } = p;
+  return { review, preset, approval, quote, time, reason };
 }
 export function revise(
   p: Project,

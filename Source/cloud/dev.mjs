@@ -5,25 +5,53 @@ import { readFileSync } from "node:fs";
 import { fileURLToPath } from "node:url";
 import { PGlite } from "@electric-sql/pglite";
 import { buildSync } from "esbuild";
-import { handle, schema } from "./app.ts";
 const root = new URL("../", import.meta.url);
-buildSync({
-  absWorkingDir: fileURLToPath(root),
-  entryPoints: ["mcp/http.ts"],
-  bundle: true,
-  platform: "node",
-  format: "esm",
-  outfile: "dist/dev-mcp.mjs",
-  banner: {
-    js: 'import{createRequire}from"node:module";const require=createRequire(import.meta.url);',
-  },
-});
+for (const [from, to] of [
+  ["mcp/http.ts", "dist/dev-mcp.mjs"],
+  ["cloud/app.ts", "dist/dev-app.mjs"],
+  ["cloud/claude.ts", "dist/dev-claude.mjs"],
+])
+  buildSync({
+    absWorkingDir: fileURLToPath(root),
+    entryPoints: [from],
+    bundle: true,
+    platform: "node",
+    format: "esm",
+    outfile: to,
+    banner: {
+      js: 'import{createRequire}from"node:module";const require=createRequire(import.meta.url);',
+    },
+  });
+const { handle, schema } = await import("../dist/dev-app.mjs");
+const { claude } = await import("../dist/dev-claude.mjs");
 const { handleMcp } = await import("../dist/dev-mcp.mjs");
 const port = Number(process.env.PORT || 4555);
 const db = new PGlite();
 for (const s of schema) await db.query(s);
 const env = {
   key: "ab".repeat(32), // development only
+  // FAKE_AI=1 gives fixed replies, to test the screens without an AI service.
+  ai: process.env.FAKE_AI
+    ? async ({ system }) =>
+        system.includes("List only project details")
+          ? {
+              items: [
+                {
+                  quote: "a diet plan section",
+                  label: "Feature",
+                  clear: false,
+                  question: "Who writes the diet plans?",
+                },
+                {
+                  quote: "words the client never wrote",
+                  label: "Feature",
+                  clear: true,
+                  question: "",
+                },
+              ],
+            }
+          : { answer: "Test reply.", quotes: ["Budget 40k", "made up"] }
+    : claude(process.env),
   query: async (t, v = []) => (await db.query(t, v)).rows,
 };
 const { value: csp } = JSON.parse(

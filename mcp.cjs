@@ -37119,7 +37119,7 @@ var prompts = {
     ]
   ]
 };
-function review(messages2, preset = "General", title = "") {
+function review(messages2, preset = "General", title = "", previous = []) {
   const raw = messages2.join("\n\n");
   let rows = analyze(raw);
   if (["Video", "Branding"].includes(preset))
@@ -37138,6 +37138,9 @@ function review(messages2, preset = "General", title = "") {
         b: -1
       });
   }
+  for (const x of previous)
+    if (x.added && !x.resolved && raw.slice(x.a, x.b) === x.quote && !rows.some((r) => r.a >= 0 && x.a < r.b && x.b > r.a))
+      rows.push(x);
   const result = build(messages2, rows);
   result.title = title;
   return result;
@@ -37147,8 +37150,8 @@ function create(r, preset = "General") {
   return { id: uuid3(), review: r, preset, versions: [], time: Date.now() };
 }
 function snapshot(p, reason) {
-  const { review: review2, preset, approval, time: time3 } = p;
-  return { review: review2, preset, approval, time: time3, reason };
+  const { review: review2, preset, approval, quote, time: time3 } = p;
+  return { review: review2, preset, approval, quote, time: time3, reason };
 }
 function revise(p, r, reason = "", preset = p.preset) {
   const archive = p.approval ? "Approved brief" : reason;

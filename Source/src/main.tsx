@@ -30,6 +30,11 @@ import { merge } from "./transfer";
 import { Intro, canPlayIntro } from "./Intro";
 import { Cursor } from "./Cursor";
 import { FoldMark, TabRule } from "./Desk";
+import { Chat } from "./Chat";
+import { Voice } from "./Voice";
+import { addFinding } from "./helper";
+import { extraTotal, rupees } from "./quote";
+import { here, useRoom, withLive } from "./room";
 import { Connect, ConnectButton } from "./Connect";
 import { MotionChoice, Stationery } from "./Stationery";
 import { Home } from "./Home";
@@ -193,6 +198,25 @@ function App({ session }: { session: Session }) {
   ).length;
   const saving = useRef(Promise.resolve());
   const cloud = hosted && !!session.name;
+  // The client's page and this project share one live record.
+  const { room, error: problem } = useRoom(p.share?.token, cloud);
+  const rows = withLive(s.rows, room, p.share?.applied);
+  useEffect(() => {
+    const news = p.extras?.flatMap((x) => {
+      const d = room?.changes.find((c) => c.id === x.id)?.decision;
+      return d && !x.decision ? [{ ...x, decision: d }] : [];
+    });
+    if (!news?.length) return;
+    put({
+      ...p,
+      time: Date.now(),
+      extras: p.extras!.map((x) => news.find((n) => n.id === x.id) || x),
+    });
+    const [x] = news;
+    toast(
+      `${x.text}: ${rupees(extraTotal(x))} ${x.decision.ok ? "approved" : "declined"}`,
+    );
+  }, [room]);
   const rev = useRef(session.rev || 0);
   const latest = useRef(book);
   latest.current = book;
@@ -367,6 +391,7 @@ function App({ session }: { session: Session }) {
       reply ? [...s.messages, text] : [text],
       action === "New review" ? preset : p.preset,
       action === "New review" ? title.trim() : s.title,
+      action === "New review" ? [] : s.rows,
     );
     if (reply || action === "Edit request") next.title = s.title;
     load(next);
@@ -924,6 +949,11 @@ function App({ session }: { session: Session }) {
                         </button>
                       )}
                     </div>
+                    {here(room) && !room!.approval && (
+                      <p className="live-now" role="status">
+                        Your client is answering now
+                      </p>
+                    )}
                     <p className="stage-key">
                       {raw
                         ? "Solid files are confirmed. Crooked ones are unclear. Outlines are missing. Select a file to open it, or drag to turn the stack."
@@ -968,7 +998,7 @@ function App({ session }: { session: Session }) {
                     </div>
                   </div>
                   <Stage
-                    rows={s.rows}
+                    rows={rows}
                     tab={tab}
                     selected={selected}
                     filter={tab === tabs[0] ? filter : "All"}
@@ -1269,6 +1299,8 @@ function App({ session }: { session: Session }) {
             say={toast}
             keep={put}
             online={cloud}
+            room={room}
+            problem={problem}
           />
         ) : action === "Connect AI" ? (
           <Connect p={p} say={toast} />
@@ -1351,7 +1383,8 @@ function App({ session }: { session: Session }) {
             </p>
             <p>
               Local rules may miss context. Verify the draft and mark uncertain
-              quotes before exporting. No messages are sent. Clear data on
+              quotes before exporting. The review runs in this browser. Text
+              goes to Claude only if you turn on Claude AI in Ask. Clear data on
               shared devices.
             </p>
             <MotionChoice />
@@ -1414,6 +1447,7 @@ function App({ session }: { session: Session }) {
               </div>
             )}
             <ChatImport onText={write} />
+            <Voice value={text} onText={write} />
             <textarea
               key={action}
               aria-label="Client message"
@@ -1441,6 +1475,28 @@ function App({ session }: { session: Session }) {
           </>
         )}
       </dialog>
+      <Chat
+        p={p}
+        say={toast}
+        add={(hint) => {
+          if (
+            s.dirty &&
+            !confirm(
+              "Rebuild the outputs and replace manual edits? The current version stays in History.",
+            )
+          )
+            return false;
+          const next = addFinding(p, hint);
+          if (!next) {
+            toast("Those words already have a finding");
+            return false;
+          }
+          put(revise(p, next, "Before added detail"));
+          undo(p);
+          toast("Added to the review");
+          return true;
+        }}
+      />
       <div role="status">
         {note && (
           <div className="toast">

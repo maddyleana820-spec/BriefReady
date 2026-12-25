@@ -3,15 +3,11 @@ import { RotateCcw, RotateCw } from "lucide-react";
 import type { Finding } from "./analyze";
 import { Desk, FinishPicker, finishes, initialFinish } from "./Desk";
 import { tabs, type Tab } from "./model";
+import { nameFile } from "./room";
 import { createStage } from "./scene";
 
 const colors = ["#2456c9", "#323b49", "#0b7476", "#6540c4"];
 const starters = ["Pages", "Features", "Budget", "Launch date", "Content"];
-/** Several findings can be features, so those show what the client asked for. */
-const nameFile = (r: Finding) =>
-  ["Feature", "Deliverable"].includes(r.label) && r.quote
-    ? r.quote[0].toUpperCase() + r.quote.slice(1)
-    : r.label;
 const isStill = () =>
   document.documentElement.hasAttribute("data-still") ||
   matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -22,14 +18,17 @@ export function Stage({
   selected,
   filter,
   pick,
-  projects,
+  projects = () => {},
+  plain,
 }: {
   rows: Finding[];
   tab: Tab;
   selected: number;
   filter: string;
   pick: (i: number) => void;
-  projects: () => void;
+  projects?: () => void;
+  /** Only the stack: no colour picker, and nothing instead without WebGL. */
+  plain?: boolean;
 }) {
   const host = useRef<HTMLDivElement>(null),
     stage = useRef<ReturnType<typeof createStage>>(),
@@ -94,6 +93,7 @@ export function Stage({
       still: isStill(),
     });
   }, [ready, rows, tab, selected, filter, finish, dark]);
+  if (flat && plain) return null;
   if (flat) return <Desk tab={tab} open={projects} />;
   const over = tip.id >= 0 ? rows[tip.id] : undefined;
   const count = (s: string) => files.filter((f) => f.status === s).length;
@@ -133,12 +133,14 @@ export function Stage({
         >
           <RotateCcw />
         </button>
-        <FinishPicker
-          value={finish}
-          onSelect={paint}
-          label="File colour"
-          noun="files"
-        />
+        {!plain && (
+          <FinishPicker
+            value={finish}
+            onSelect={paint}
+            label="File colour"
+            noun="files"
+          />
+        )}
         <button
           type="button"
           aria-label="Turn stack right"

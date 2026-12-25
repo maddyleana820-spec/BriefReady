@@ -13,10 +13,11 @@ import {
   verify,
 } from "node:crypto";
 import { Secret, TOTP } from "otpauth";
+import { chat, find, type AI } from "./ai.js";
 
 export type Row = Record<string, any>;
 export type Query = (text: string, values?: unknown[]) => Promise<Row[]>;
-export type Env = { query: Query; key: string };
+export type Env = { query: Query; key: string; ai?: AI };
 
 const HOUR = 3600000;
 const SESSION = 12 * HOUR;
@@ -29,6 +30,8 @@ export const schema = [
   `CREATE TABLE IF NOT EXISTS pending(id text PRIMARY KEY, data text NOT NULL, tries integer NOT NULL DEFAULT 0, expires double precision NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS attempts(id text PRIMARY KEY, count integer NOT NULL, expires double precision NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS shares(id text PRIMARY KEY, owner text NOT NULL REFERENCES accounts(name) ON DELETE CASCADE, data text NOT NULL, answers text, approval text, expires double precision NOT NULL)`,
+  `ALTER TABLE shares ADD COLUMN IF NOT EXISTS live text`,
+  `CREATE TABLE IF NOT EXISTS changes(id text PRIMARY KEY, share text NOT NULL REFERENCES shares(id) ON DELETE CASCADE, data text NOT NULL, decision text, made double precision NOT NULL)`,
 ];
 
 const hash = (text: string) => createHash("sha256").update(text).digest("hex");
@@ -217,6 +220,27 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       const key = keyFor(body.token, "share");
       return { row, key, data: unseal(key, row.data, row.id) };
     }
+    async function room() {
+      const { row, key, data } = await shared();
+      const changes = await query(
+        "SELECT * FROM changes WHERE share=$1 ORDER BY made",
+        [row.id],
+      );
+      const open = (v: string | null) => (v ? unseal(key, v, row.id) : null);
+      return {
+        ...data,
+        owner: row.owner,
+        expires: row.expires,
+        answers: open(row.answers),
+        approval: open(row.approval),
+        live: open(row.live),
+        now,
+        changes: changes.map((c) => ({
+          ...unseal(key, c.data, c.id),
+          decision: c.decision ? unseal(key, c.decision, c.id) : null,
+        })),
+      };
+    }
 
     if (route === "session") {
       const s = await session();
@@ -396,21 +420,53 @@ export async function handle(request: Request, env: Env): Promise<Response> {
         )
       )
         throw new Problem("Check the selected questions.");
+      const files = body.files ?? [];
+      if (
+        !Array.isArray(files) ||
+        files.length > 120 ||
+        !files.every(
+          (f: Row) =>
+            typeof f?.label === "string" &&
+            f.label.length <= 400 &&
+            ["Confirmed", "Unclear", "Missing"].includes(f.status) &&
+            Number.isInteger(f.q),
+        )
+      )
+        throw new Problem("Check the project findings.");
+      const quote = body.quote ?? null;
+      if (quote && JSON.stringify(quote).length > 20000)
+        throw new Problem("The quote is too long.");
+      const content = {
+        title,
+        brief,
+        questions: body.questions,
+        files: files.map((f: Row) => ({
+          label: f.label,
+          status: f.status,
+          q: f.q,
+        })),
+        quote,
+      };
       await query("DELETE FROM shares WHERE expires<=$1", [now]);
+      // Keep the same link while nothing is approved, so an open page updates itself.
+      if (isToken(body.token)) {
+        const id = hash(body.token);
+        const [kept] = await query(
+          "UPDATE shares SET data=$1,answers=NULL,live=NULL,expires=$2 WHERE id=$3 AND owner=$4 AND approval IS NULL RETURNING id",
+          [
+            seal(keyFor(body.token, "share"), content, id),
+            now + LINK,
+            id,
+            s.name,
+          ],
+        );
+        if (kept) return reply({ token: body.token, expires: now + LINK });
+      }
       const secret = token(),
         id = hash(secret);
       await query(
         "INSERT INTO shares(id,owner,data,expires) VALUES($1,$2,$3,$4)",
-        [
-          id,
-          s.name,
-          seal(
-            keyFor(secret, "share"),
-            { title, brief, questions: body.questions },
-            id,
-          ),
-          now + LINK,
-        ],
+        [id, s.name, seal(keyFor(secret, "share"), content, id), now + LINK],
       );
       return reply({ token: secret, expires: now + LINK });
     }
@@ -424,18 +480,124 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       return reply({});
     }
     if (route === "share-read") {
-      await limit("read:" + ip, 120);
+      await limit("read:" + ip, 600);
+      return reply(await room());
+    }
+    // The client's page says which files are filled in, never the unsent words.
+    if (route === "share-live") {
+      await limit("read:" + ip, 600);
       const { row, key, data } = await shared();
-      return reply({
-        ...data,
-        owner: row.owner,
-        expires: row.expires,
-        answers: row.answers ? unseal(key, row.answers, row.id) : null,
-        approval: row.approval ? unseal(key, row.approval, row.id) : null,
-      });
+      if (
+        !Array.isArray(body.states) ||
+        !body.states.every((v: unknown) =>
+          ["", "Confirmed", "Unclear"].includes(v as string),
+        )
+      )
+        throw new Problem("Invalid request");
+      // The brief was just updated: send it, and wait for matching answers.
+      if (body.states.length !== data.questions.length)
+        return reply(await room());
+      await query("UPDATE shares SET live=$1 WHERE id=$2", [
+        seal(key, { states: body.states, at: now }, row.id),
+        row.id,
+      ]);
+      return reply(await room());
+    }
+    if (route === "share-change") {
+      const s = await member();
+      await limit("change:" + s.name, 60, HOUR);
+      const { row, key } = await shared();
+      if (row.owner !== s.name)
+        throw new Problem("This link is not valid.", 404);
+      const change = {
+        id: text(body.id, 64, "change request"),
+        doc: text(body.doc, 4000, "change request"),
+        text: text(body.text, 400, "description"),
+        total: Number(body.total),
+        days: Number(body.days),
+      };
+      if (
+        !(change.total > 0 && change.total <= 1e9) ||
+        !Number.isInteger(change.days) ||
+        change.days < 0 ||
+        change.days > 365
+      )
+        throw new Problem("Check the price and the extra days.");
+      const id = hash(row.id + change.id);
+      await query(
+        "INSERT INTO changes(id,share,data,made) VALUES($1,$2,$3,$4) ON CONFLICT(id) DO NOTHING",
+        [id, row.id, seal(key, change, id), now],
+      );
+      return reply({});
+    }
+    if (route === "share-decide") {
+      await limit("write:" + ip, 60);
+      const { row, key } = await shared();
+      const name = text(body.name, 100, "name");
+      if (typeof body.ok !== "boolean") throw new Problem("Invalid request");
+      const id = hash(row.id + text(body.id, 64, "change request"));
+      const [c] = await query("SELECT * FROM changes WHERE id=$1", [id]);
+      if (!c) throw new Problem("This change request was not found.", 404);
+      const at = new Date().toISOString();
+      const decision = {
+        ok: body.ok,
+        name,
+        at,
+        receipt: body.ok
+          ? issue(env.key, {
+              link: row.id.slice(0, 16),
+              brief: hash(unseal(key, c.data, id).doc),
+              name,
+              at,
+            })
+          : "",
+      };
+      const done = await query(
+        "UPDATE changes SET decision=$1 WHERE id=$2 AND decision IS NULL RETURNING id",
+        [seal(key, decision, id), id],
+      );
+      if (!done.length)
+        throw new Problem("This change was already answered.", 409);
+      return reply(await room());
+    }
+    if (route === "ai") return reply({ on: !!env.ai });
+    if (route === "chat" || route === "find") {
+      await limit("ai:" + ip, 12);
+      if (!env.ai) return reply({ off: true });
+      // One shared daily cap, so a public page cannot run up a bill.
+      await limit("ai-day", 400, 24 * HOUR);
+      const messages = body.messages;
+      if (
+        !Array.isArray(messages) ||
+        !messages.length ||
+        !messages.every((m: unknown) => typeof m === "string") ||
+        messages.join("").length > 16000
+      )
+        throw new Problem("Open a project with a client message first.");
+      const facts = typeof body.facts === "string" ? body.facts : "";
+      if (facts.length > 20000) throw new Problem("This project is too long.");
+      const question =
+        route === "chat" ? text(body.question, 1000, "question") : "";
+      try {
+        return reply(
+          route === "find"
+            ? await find(env.ai, messages, facts)
+            : await chat(
+                env.ai,
+                messages,
+                facts,
+                question,
+                Array.isArray(body.history) ? body.history : [],
+              ),
+        );
+      } catch (e) {
+        // The browser then answers from the built-in rules and says so.
+        console.error("AI:", e instanceof Error ? e.message : e);
+        return reply({ off: true });
+      }
     }
     if (route === "share-answer") {
-      await limit("write:" + ip, 20);
+      await limit("write:" + ip, 60);
       const { row, key, data } = await shared();
       if (
         !Array.isArray(body.answers) ||
@@ -451,18 +613,24 @@ export async function handle(request: Request, env: Env): Promise<Response> {
         at: new Date().toISOString(),
       };
       const done = await query(
-        "UPDATE shares SET answers=$1 WHERE id=$2 AND approval IS NULL RETURNING id",
-        [seal(key, answers, row.id), row.id],
+        "UPDATE shares SET answers=$1 WHERE id=$2 AND approval IS NULL AND data=$3 RETURNING id",
+        [seal(key, answers, row.id), row.id, row.data],
       );
       if (!done.length)
         throw new Problem("This brief is already approved.", 409);
       return reply({ answers });
     }
     if (route === "share-approve") {
-      await limit("write:" + ip, 20);
+      await limit("write:" + ip, 60);
       const { row, key, data } = await shared();
       const name = text(body.name, 100, "name");
       if (body.agree !== true) throw new Problem("Tick the approval box.");
+      // The brief can be updated while the page is open. Sign only what was shown.
+      if (body.brief !== data.brief)
+        throw new Problem(
+          "The brief was just updated. Read the new version, then approve.",
+          409,
+        );
       const at = new Date().toISOString();
       const approval = {
         name,
@@ -475,8 +643,8 @@ export async function handle(request: Request, env: Env): Promise<Response> {
         }),
       };
       const done = await query(
-        "UPDATE shares SET approval=$1 WHERE id=$2 AND approval IS NULL RETURNING id",
-        [seal(key, approval, row.id), row.id],
+        "UPDATE shares SET approval=$1 WHERE id=$2 AND approval IS NULL AND data=$3 RETURNING id",
+        [seal(key, approval, row.id), row.id, row.data],
       );
       if (!done.length)
         throw new Problem("This brief is already approved.", 409);

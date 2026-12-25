@@ -41,6 +41,6 @@ BriefReady helps freelancers turn informal client requests into an editable brie
 
 Then try: "Use BriefReady to check this client message: …"
 
-The tools themselves use rules, not AI. The AI app that calls them does see the messages you paste into it.
+The tools themselves use rules, not AI, and so does the review on the website. The optional Claude AI in the website's Ask chat is separate and off by default. The AI app that calls them does see the messages you paste into it.
 
 Built for CodeWarriors India 2026 (Full-Stack Product Engineering track).

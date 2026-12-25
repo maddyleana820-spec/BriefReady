@@ -13,6 +13,7 @@ import {
   ArrowRight,
   Bookmark,
   RotateCcw,
+  ReceiptText,
 } from "lucide-react";
 import { format } from "./model";
 import {
@@ -32,6 +33,10 @@ import {
 import { downloadBrief } from "./pdf";
 import { Backup } from "./Share";
 import { ClientLink, ReceiptCheck } from "./Client";
+import { QuoteTool } from "./QuoteTool";
+import { Timeline } from "./Timeline";
+import { agreed, paper, priced, rupees, totals } from "./quote";
+import type { Room } from "./room";
 export const tools = [
   "Projects",
   "Brief readiness",
@@ -39,6 +44,7 @@ export const tools = [
   "Compare versions",
   "Version history",
   "Client approval",
+  "Quote",
 ];
 const date = (n: number) =>
   new Date(n).toLocaleString(undefined, {
@@ -93,6 +99,12 @@ export function Toolbar({
 }) {
   const stats = score(p.review),
     info = report(p);
+  // Work with a price on it is no longer a surprise.
+  const loose = info.sources.filter(
+    (x) => !p.extras?.some((e) => e.source === x.label),
+  ).length;
+  const money =
+    agreed(p) || (priced(p.quote) && totals(p.quote.items, p.quote.gst).total);
   return (
     <section className="card tools" aria-label="Project tools">
       <button onClick={() => open(tools[1])} className="readiness">
@@ -131,7 +143,7 @@ export function Toolbar({
       </button>
       <button onClick={() => open(tools[2])}>
         <AlertTriangle />
-        Risks <b>{info.risks.length + info.additions.length}</b>
+        Risks <b>{info.risks.length + loose}</b>
       </button>
       <button onClick={() => open(tools[3])}>
         <GitCompareArrows />
@@ -140,6 +152,15 @@ export function Toolbar({
       <button onClick={() => open(tools[4])}>
         <History />
         History
+      </button>
+      <button onClick={() => open(tools[6])}>
+        <ReceiptText />
+        Quote
+        {loose > 0 && p.versions.some((v) => v.approval) ? (
+          <b>{loose} to price</b>
+        ) : (
+          money && <b>{rupees(money)}</b>
+        )}
       </button>
       <button onClick={() => open(tools[5])}>
         <ShieldCheck />
@@ -198,7 +219,11 @@ export function ToolBody({
   say,
   keep,
   online,
+  room,
+  problem,
 }: {
+  room?: Room;
+  problem: string;
   keep: (p: Project) => void;
   online: boolean;
   say: (v: string) => void;
@@ -389,7 +414,7 @@ export function ToolBody({
             commit(
               revise(
                 p,
-                review(r.messages, preset, r.title),
+                review(r.messages, preset, r.title, r.rows),
                 "Before preset change",
                 preset,
               ),
@@ -424,14 +449,38 @@ export function ToolBody({
                 info.baseline +
                 ". Check for changes in cost or timing before agreeing."}
         </p>
-        {info.sources.map((item) => (
-          <section key={item.label} className="risk conflict">
-            <strong>{item.label}</strong>
-            <p>
-              {item.source} · “{item.message}”
-            </p>
-          </section>
-        ))}
+        {info.sources.map((item) => {
+          const x = p.extras?.find((e) => e.source === item.label);
+          return (
+            <section
+              key={item.label}
+              className={"risk" + (x ? "" : " conflict")}
+            >
+              <strong>{item.label}</strong>
+              <p>
+                {item.source} · “{item.message}”
+              </p>
+              {x && (
+                <p>
+                  {rupees(x.amount)}{" "}
+                  {!x.decision
+                    ? "sent, waiting for the client"
+                    : x.decision.ok
+                      ? "approved by the client"
+                      : "declined by the client"}
+                </p>
+              )}
+            </section>
+          );
+        })}
+        {info.sources.some(
+          (x) => !p.extras?.some((e) => e.source === x.label),
+        ) &&
+          history.some((v) => v.approval) && (
+            <button className="btn blue mr-2" onClick={() => open("Quote")}>
+              <ReceiptText /> Price this change
+            </button>
+          )}
         {info.sources.length > 0 && (
           <button
             className="btn"
@@ -557,6 +606,7 @@ export function ToolBody({
   if (action === tools[4])
     return (
       <div className="tool-body">
+        <Timeline p={p} />
         <h3>
           Current · v{history.length + 1} · {p.approval ? "Approved" : "Draft"}
         </h3>
@@ -602,6 +652,10 @@ export function ToolBody({
         ))}
       </div>
     );
+  if (action === tools[6])
+    return (
+      <QuoteTool p={p} keep={keep} online={online} open={open} say={say} />
+    );
   if (p.approval)
     return (
       <div className="tool-body">
@@ -612,10 +666,7 @@ export function ToolBody({
         </p>
         <p>{p.approval.note}</p>
         {p.approval.receipt && (
-          <ReceiptCheck
-            receipt={p.approval.receipt}
-            brief={format(r, "Concise chat", "Draft brief")}
-          />
+          <ReceiptCheck receipt={p.approval.receipt} brief={paper(p)} />
         )}
         <p>
           {p.approval.receipt
@@ -634,7 +685,15 @@ export function ToolBody({
     );
   return (
     <>
-      <ClientLink p={p} keep={keep} commit={commit} online={online} say={say} />
+      <ClientLink
+        p={p}
+        keep={keep}
+        commit={commit}
+        online={online}
+        say={say}
+        room={room}
+        problem={problem}
+      />
       <form
         className="tool-body"
         onSubmit={(e) => {

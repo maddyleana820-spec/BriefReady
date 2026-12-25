@@ -7,6 +7,8 @@ export type Finding = {
   question: string;
   priority: number;
   resolved?: boolean;
+  /** Suggested by AI, not found by the rules. */
+  added?: boolean;
   a: number;
   b: number;
   quote: string;
