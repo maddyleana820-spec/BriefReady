@@ -108,6 +108,11 @@ export function analyze(raw: string) {
     "Content owner",
     /\b(?:(?:copy|text|photos?|images?|content|logo|videos?|hosting|domain)(?: (?:aur|and) (?:copy|text|photos?|images?|content|logo|videos?|hosting|domain))* (?:hum|ham|main|mai) |(?:hum|ham|main|mai) (?:copy|text|photos?|images?|content|logo|videos?|hosting|domain)(?: (?:aur|and) (?:copy|text|photos?|images?|content|logo|videos?|hosting|domain))* )(?:khud )?(?:de denge|de dunga|de dungi|denge|dunga|dungi|bhej denge|bhej dunga|bhej dungi|bhejenge|provide karenge)\b/gi,
   );
+  // Where an app is published. Read first, so these are not taken for an app or shop to build.
+  add(
+    "Platform",
+    /\b(?:(?:google )?play ?stores?|(?:apple |ios )?app ?stores?)(?:(?: ?[,&\/] ?| )(?:(?:and|aur) )?(?:the )?(?:(?:google )?play ?stores?|(?:apple |ios )?app ?stores?))*\b/gi,
+  );
   add(
     "Deliverable",
     /\b(?:(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|single|multi)[ -]pages? )?(?:(?:bakery|business|portfolio|e-?commerce|restaurant|company|online|personal|marketing|responsive|mobile|web|shopify|wordpress) )?(?:web ?site|site|landing page|portfolio|store|shop|application|app|dashboard|brochure|flyer|pitch deck|presentation|brand identity|logo|poster|newsletter|web portal|blog|redesign|business cards?|brand kit|resume|web apps?|mobile apps?|wireframes?|prototype|video|report|social media posts?)s?\b(?: for (?:our|my|the) (?:bakery|shop|business|company|restaurant|studio|school|startup|brand))?/gi,

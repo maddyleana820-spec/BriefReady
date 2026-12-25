@@ -136,3 +136,29 @@ it("keeps client links out of backups", () => {
   };
   expect(backup({ active: p.id, projects: [p] })).not.toContain("secret");
 });
+
+it("reads app store names as where to publish, not as things to build", () => {
+  const found = (text: string, label: string) =>
+    analyze(text)
+      .filter((r) => r.label === label && r.quote)
+      .map((r) => r.quote);
+  const both = "You submit it to the Play Store and App Store";
+  expect(found(both, "Deliverable")).toEqual([]);
+  expect(found(both, "Platform")).toEqual(["Play Store and App Store"]);
+  const app = "Need an app. We will handle the app store submission.";
+  expect(found(app, "Deliverable")).toEqual(["app"]);
+  expect(found("App ko Playstore pe daalna hai", "Platform")).toEqual([
+    "Playstore",
+  ]);
+  const either = analyze("Need an app on Play Store or App Store");
+  expect(
+    either.filter((r) => r.label === "Platform").map((r) => r.status),
+  ).toEqual(["Unclear", "Unclear"]);
+  for (const shop of ["online store", "Shopify store", "e-commerce store"])
+    expect(found("I need an " + shop, "Deliverable")).toEqual([shop]);
+  expect(found("Need an app, store and website", "Deliverable")).toEqual([
+    "app",
+    "store",
+    "website",
+  ]);
+});
