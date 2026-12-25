@@ -12,6 +12,7 @@ BriefReady helps freelancers turn informal client requests into an editable brie
 - **Signed approval receipt.** The server signs the brief’s fingerprint, the typed name and the time (Ed25519). Verify receipt shows if the wording has changed.
 - **WhatsApp and Gmail.** Import an exported WhatsApp chat, and open a filled-in WhatsApp or Gmail message.
 - **New look.** Rebuilt on the free Lumora template from GetLayers, with a full-screen menu and a hero that uncovers the client's own words.
+- **3D home page.** The site opens on a shelf with one stack per project. Drag, use the arrows or select a stack to bring it forward, then open it. Below are the totals and a searchable list, which also work without WebGL. An almost empty shelf is filled with samples that are saved only if opened (src/Home.tsx, src/shelf.ts).
 - **3D project stack.** Every finding is a file in a real 3D scene (three.js): solid when confirmed, crooked when unclear, an outline when missing. Drag to turn it, select a file to open that finding, and change tabs to rearrange it. It draws only while something moves, follows the reduced-motion setting, and falls back to the drawn folder without WebGL.
 - **MCP on the website.** The hosted site has its own MCP address at /mcp with four read-only tools. It needs no account, database or local program. Connect AI in the top bar shows the address and makes a live call. The same tools also run locally from mcp.cjs. See mcp/ and the repository README.
 - **Backup.** Download and restore the whole project library.

@@ -31,7 +31,7 @@ const fs = require("node:fs"),
       console.error(e);
       process.exitCode = 1;
     });
-    await p.goto("http://127.0.0.1:43872/");
+    await p.goto("http://127.0.0.1:43872/#project");
     const click = (name) =>
       p.getByRole("button", { name, exact: true }).click();
     const modal = p.locator(".account-box");
@@ -121,4 +121,3 @@ const fs = require("node:fs"),
     fs.rmdirSync(dir);
   }
 })();
-

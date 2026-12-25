@@ -17,7 +17,7 @@ const { chromium } = require("playwright"),
     await p.goto(
       require("url").pathToFileURL(
         require("path").resolve(__dirname, "dist/index.html"),
-      ).href,
+      ).href + "#project",
     );
     const button = (name) => p.getByRole("button", { name, exact: true });
     const click = (name) => button(name).click();

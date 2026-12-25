@@ -5,10 +5,13 @@ import { tabs, type Tab } from "./model";
 
 /** Full-screen menu. A native dialog keeps focus inside and closes on Escape. */
 export function Menu({
+  home,
   counts,
   view,
   open,
 }: {
+  /** Undefined when already there. */
+  home?: () => void;
   /** Undefined when there is no request to review yet. */
   counts?: Record<Tab, string>;
   view: (tab: Tab) => void;
@@ -24,6 +27,9 @@ export function Menu({
     act();
   };
   const items: [string, string, () => void][] = [
+    ...(home
+      ? [["Home", "All projects", home] as [string, string, () => void]]
+      : []),
     ...(counts
       ? tabs.map((t): [string, string, () => void] => [
           t,

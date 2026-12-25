@@ -32,6 +32,7 @@ import { Cursor } from "./Cursor";
 import { FoldMark, TabRule } from "./Desk";
 import { Connect, ConnectButton } from "./Connect";
 import { MotionChoice, Stationery } from "./Stationery";
+import { Home } from "./Home";
 import { Menu } from "./Menu";
 import { Reveal } from "./Reveal";
 import { Theme } from "./Theme";
@@ -133,7 +134,25 @@ function App({ session }: { session: Session }) {
     undo(null);
     put(revise(p, next));
   }
+  // The address keeps the page, so Back, reload and bookmarks work.
+  const [home, land] = useState(() => location.hash !== "#project");
+  useEffect(() => {
+    const sync = () => land(location.hash !== "#project");
+    addEventListener("hashchange", sync);
+    return () => removeEventListener("hashchange", sync);
+  }, []);
+  function visit(page: "home" | "project") {
+    location.hash = page;
+    land(page === "home");
+    document.getElementById("screen-scroll")?.scrollTo({ top: 0 });
+  }
   function change(next: Book) {
+    if (
+      action === tools[0] &&
+      next.projects.length === book.projects.length &&
+      next.active
+    )
+      visit("project");
     store(next);
     undo(null);
     switchTab(tabs[0]);
@@ -142,6 +161,7 @@ function App({ session }: { session: Session }) {
     document.getElementById("screen-scroll")?.scrollTo({ top: 0 });
   }
   function commit(next: Project) {
+    visit("project");
     put(next);
     undo(null);
     switchTab(tabs[0]);
@@ -316,6 +336,7 @@ function App({ session }: { session: Session }) {
       change({ active: "", projects: [] });
       return;
     }
+    visit("project");
     const fresh = action === "New review" || action === "Load sample";
     undo(!fresh && raw ? p : null);
     if (fresh) {
@@ -667,12 +688,14 @@ function App({ session }: { session: Session }) {
               <button
                 className="w-full flex items-center text-left gap-3"
                 aria-expanded={selected === i}
-                onClick={() => (selected === i
+                onClick={() =>
+                  selected === i
                     ? pick(-1)
                     : // Side by side, also show the quote. Stacked, stay put.
                       innerWidth > 900
                       ? locate(i)
-                      : pick(i))}
+                      : pick(i)
+                }
               >
                 <Icon className="status" />
                 <span className="grow min-w-0">
@@ -768,11 +791,23 @@ function App({ session }: { session: Session }) {
             <nav className="wrap row">
               <div className="identity">
                 <div className="brand">
-                  <FoldMark />
-                  BriefReady
+                  <button
+                    title="All projects"
+                    aria-label="BriefReady home"
+                    onClick={() => visit("home")}
+                  >
+                    <FoldMark />
+                    BriefReady
+                  </button>
                 </div>
               </div>
               <div className="nav-links">
+                <button
+                  aria-current={home ? "page" : undefined}
+                  onClick={() => visit("home")}
+                >
+                  Home
+                </button>
                 <Dashboard open={start} />
                 <ConnectButton open={start} />
                 <button
@@ -815,8 +850,9 @@ function App({ session }: { session: Session }) {
                   <span>New review</span>
                 </button>
                 <Menu
+                  home={home ? undefined : () => visit("home")}
                   counts={
-                    raw
+                    raw && !home
                       ? {
                           "Scope audit": total + " findings",
                           "Draft brief": "Edit and share",
@@ -838,303 +874,328 @@ function App({ session }: { session: Session }) {
               </div>
             </nav>
           </header>
-          <main>
-            <section className="hero">
-              <Reveal text={raw} />
-              <div className="watermark" aria-hidden="true">
-                BRIEFREADY
-              </div>
-              <div className="wrap hero-grid">
-                <div className="hero-copy">
-                  <div className="eyebrow">
-                    <span className="index-glyph" aria-hidden="true" />
-                    {!raw
-                      ? "Brief workspace"
-                      : sample
-                        ? "Sample project"
-                        : p.approval
-                          ? "Approved project"
-                          : "Project review"}
-                  </div>
-                  <div className="title-line">
-                    <h1 key={p.id} title={raw ? project : undefined}>
-                      {raw ? project : "Brief workspace"}
-                    </h1>
-                    {raw && (
-                      <button
-                        aria-label="Rename project"
-                        title="Rename project"
-                        onClick={() => start("Rename project", project)}
-                      >
-                        <PenLine size={16} />
-                      </button>
-                    )}
-                  </div>
-                  <p className="stage-key">
-                    {raw
-                      ? "Solid files are confirmed. Crooked ones are unclear. Outlines are missing. Select a file to open it, or drag to turn the stack."
-                      : "Paste a client’s message. Each detail becomes a file, so you can see what is still missing."}
-                  </p>
-                  <div className="hero-actions">
-                    {!!raw && (
-                      <button
-                        className="pill dark-pill"
-                        onClick={() => {
-                          switchTab(tabs[0]);
-                          select(open.length ? "Missing" : "All");
-                          pick(-1);
-                          showReview();
-                        }}
-                      >
-                        {open.length
-                          ? "See what’s missing"
-                          : "Check the findings"}
-                        <i>
-                          <ArrowRight />
-                        </i>
-                      </button>
-                    )}
-                    <button
-                      className="btn"
-                      onClick={() => start("Load sample")}
-                    >
-                      <Layers />
-                      Load sample
-                      <ChevronDown size={14} />
-                    </button>
-                    {!!raw && (
-                      <button
-                        className="btn"
-                        onClick={() => start("Export review")}
-                      >
-                        <Download />
-                        Export all
-                      </button>
-                    )}
-                  </div>
+          {home ? (
+            <Home
+              book={book}
+              open={start}
+              enter={(id) => {
+                store({ ...book, active: id });
+                undo(null);
+                switchTab(tabs[0]);
+                visit("project");
+              }}
+              trySample={(r) => {
+                put(create(r));
+                undo(null);
+                switchTab(tabs[0]);
+                visit("project");
+              }}
+            />
+          ) : (
+            <main>
+              <section className="hero">
+                <Reveal text={raw} />
+                <div className="watermark" aria-hidden="true">
+                  BRIEFREADY
                 </div>
-                <Stage
-                  rows={s.rows}
-                  tab={tab}
-                  selected={selected}
-                  filter={tab === tabs[0] ? filter : "All"}
-                  pick={(i) => locate(i, true)}
-                  projects={() => start("Projects")}
-                />
-              </div>
-              {!!raw && (
-                <div className="wrap hero-bar">
-                  <span>{p.preset} project</span>
-                  <span>
-                    {total - open.length} of {total} details confirmed
-                  </span>
-                  <button onClick={showReview}>
-                    Go to the review
-                    <ArrowDown />
-                  </button>
-                </div>
-              )}
-            </section>
-            <div className="wrap">
-              {!local && (
-                <p className="warning">
-                  Changes are not saved. Export the current brief and check
-                  storage before closing.
-                </p>
-              )}
-              {!!raw && <Toolbar p={p} open={start} />}
-              {previous && (
-                <div className="undo">
-                  <button
-                    onClick={() => {
-                      commit(previous);
-                      toast("Previous review restored");
-                    }}
-                  >
-                    <Undo2 />
-                    Undo last review change
-                  </button>
-                  <button aria-label="Dismiss undo" onClick={() => undo(null)}>
-                    <X />
-                  </button>
-                </div>
-              )}
-              {!raw ? (
-                <section className="card p-10 text-center">
-                  <h2>Ready for a new request?</h2>
-                  <button
-                    className="btn blue mt-4"
-                    onClick={() => start("New review")}
-                  >
-                    Paste a request
-                  </button>
-                </section>
-              ) : (
-                <div className="workspace">
-                  <aside>
-                    <article className="card source" data-annotated={annotated}>
-                      <div className="row">
-                        <h2>Client request</h2>
+                <div className="wrap hero-grid">
+                  <div className="hero-copy">
+                    <div className="eyebrow">
+                      <span className="index-glyph" aria-hidden="true" />
+                      {!raw
+                        ? "Brief workspace"
+                        : sample
+                          ? "Sample project"
+                          : p.approval
+                            ? "Approved project"
+                            : "Project review"}
+                    </div>
+                    <div className="title-line">
+                      <h1 key={p.id} title={raw ? project : undefined}>
+                        {raw ? project : "Brief workspace"}
+                      </h1>
+                      {raw && (
                         <button
-                          className="edit"
-                          onClick={() => start("Edit request", raw)}
+                          aria-label="Rename project"
+                          title="Rename project"
+                          onClick={() => start("Rename project", project)}
                         >
-                          <PenLine />
-                          Edit
+                          <PenLine size={16} />
                         </button>
-                      </div>
-                      <div
-                        className="original"
-                        key={p.id + ":" + s.messages.length}
-                      >
-                        {s.messages.map(original)}
-                      </div>
-                      <div className="legend">
-                        <button className="jump" onClick={showReview}>
-                          Review <ArrowDown size={13} />
-                        </button>
-                        {s.rows.some((r) => r.quote) && (
-                          <button
-                            className="annotation-toggle"
-                            aria-pressed={annotated}
-                            onClick={() => setAnnotated((v) => !v)}
-                          >
-                            {annotated ? (
-                              <EyeOff size={15} />
-                            ) : (
-                              <Eye size={15} />
-                            )}
-                            {annotated
-                              ? "Hide annotations"
-                              : "Show annotations"}
-                          </button>
-                        )}
-                        {annotated && (
-                          <div className="annotation-key">
-                            <span className="Confirmed">Confirmed</span>
-                            <span className="Unclear">Unclear</span>
-                          </div>
-                        )}
-                      </div>
-                      <button
-                        className="btn pale w-full"
-                        onClick={() => start("Add client reply")}
-                      >
-                        <Reply />
-                        Add client reply
-                      </button>
-                    </article>
-                    <article className="card follow">
-                      <div className="row">
-                        <h3>
-                          <MessagesSquare />
-                          Client follow-up
-                        </h3>
-                        <b>{selectedQuestions} selected</b>
-                      </div>
-                      <p>
-                        {open.length
-                          ? "Review the questions to ask before you commit to the scope."
-                          : "Check the draft for anything else to ask."}
-                      </p>
-                      <button
-                        onClick={() => {
-                          switchTab("Questions");
-                          document.getElementById("review")?.scrollIntoView();
-                        }}
-                      >
-                        Review questions <ArrowRight />
-                      </button>
-                    </article>
-                    <div className="privacy">
-                      <LockKeyhole />
-                      {session.name
-                        ? cloud
-                          ? "Encrypted account · 2FA enabled"
-                          : "Local account · 2FA enabled"
-                        : "Guest review on this device"}
-                      <button onClick={() => start("Clear data")}>
-                        Clear data
-                      </button>
-                    </div>
-                  </aside>
-                  <section
-                    className="card panel"
-                    id="review"
-                    tabIndex={-1}
-                    aria-label="Project review"
-                  >
-                    <div className="tabs">
-                      <TabRule index={tabs.indexOf(tab)} />
-                      {tabs.map((t, i) => {
-                        const Icon = icons[i];
-                        return (
-                          <button
-                            key={t}
-                            aria-pressed={tab === t}
-                            onClick={() => switchTab(t)}
-                          >
-                            <Icon />
-                            {t}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    <div key={tab + p.id} className="content" data-view={tab}>
-                      {tab === tabs[0] ? (
-                        audit
-                      ) : (
-                        <>
-                          <div className="page-title">
-                            <Stationery screen={tab} />
-                            <div>
-                              <h2>{tab}</h2>
-                              <small>
-                                {tab === "Draft brief"
-                                  ? "Edit the brief before sharing it."
-                                  : tab === "Questions"
-                                    ? selectedQuestions +
-                                      " selected for the client"
-                                    : s.list.filter((x) => x.checked).length +
-                                      " of " +
-                                      s.list.length +
-                                      " complete"}
-                              </small>
-                            </div>
-                          </div>
-                          {output(tab)}
-                          {tab === "Draft brief"
-                            ? Object.entries(s.fields).map(([k, v]) => (
-                                <label className="field" key={k}>
-                                  {k}
-                                  <textarea
-                                    rows={Math.min(
-                                      9,
-                                      Math.max(2, v.split("\n").length),
-                                    )}
-                                    value={v}
-                                    onChange={(e) =>
-                                      set({
-                                        ...s,
-                                        dirty: true,
-                                        fields: {
-                                          ...s.fields,
-                                          [k]: e.target.value,
-                                        },
-                                      })
-                                    }
-                                  />
-                                </label>
-                              ))
-                            : editor(tab === "Questions")}
-                        </>
                       )}
                     </div>
-                  </section>
+                    <p className="stage-key">
+                      {raw
+                        ? "Solid files are confirmed. Crooked ones are unclear. Outlines are missing. Select a file to open it, or drag to turn the stack."
+                        : "Paste a client’s message. Each detail becomes a file, so you can see what is still missing."}
+                    </p>
+                    <div className="hero-actions">
+                      {!!raw && (
+                        <button
+                          className="pill dark-pill"
+                          onClick={() => {
+                            switchTab(tabs[0]);
+                            select(open.length ? "Missing" : "All");
+                            pick(-1);
+                            showReview();
+                          }}
+                        >
+                          {open.length
+                            ? "See what’s missing"
+                            : "Check the findings"}
+                          <i>
+                            <ArrowRight />
+                          </i>
+                        </button>
+                      )}
+                      <button
+                        className="btn"
+                        onClick={() => start("Load sample")}
+                      >
+                        <Layers />
+                        Load sample
+                        <ChevronDown size={14} />
+                      </button>
+                      {!!raw && (
+                        <button
+                          className="btn"
+                          onClick={() => start("Export review")}
+                        >
+                          <Download />
+                          Export all
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                  <Stage
+                    rows={s.rows}
+                    tab={tab}
+                    selected={selected}
+                    filter={tab === tabs[0] ? filter : "All"}
+                    pick={(i) => locate(i, true)}
+                    projects={() => start("Projects")}
+                  />
                 </div>
-              )}
-            </div>
-          </main>
+                {!!raw && (
+                  <div className="wrap hero-bar">
+                    <span>{p.preset} project</span>
+                    <span>
+                      {total - open.length} of {total} details confirmed
+                    </span>
+                    <button onClick={showReview}>
+                      Go to the review
+                      <ArrowDown />
+                    </button>
+                  </div>
+                )}
+              </section>
+              <div className="wrap">
+                {!local && (
+                  <p className="warning">
+                    Changes are not saved. Export the current brief and check
+                    storage before closing.
+                  </p>
+                )}
+                {!!raw && <Toolbar p={p} open={start} />}
+                {previous && (
+                  <div className="undo">
+                    <button
+                      onClick={() => {
+                        commit(previous);
+                        toast("Previous review restored");
+                      }}
+                    >
+                      <Undo2 />
+                      Undo last review change
+                    </button>
+                    <button
+                      aria-label="Dismiss undo"
+                      onClick={() => undo(null)}
+                    >
+                      <X />
+                    </button>
+                  </div>
+                )}
+                {!raw ? (
+                  <section className="card p-10 text-center">
+                    <h2>Ready for a new request?</h2>
+                    <button
+                      className="btn blue mt-4"
+                      onClick={() => start("New review")}
+                    >
+                      Paste a request
+                    </button>
+                  </section>
+                ) : (
+                  <div className="workspace">
+                    <aside>
+                      <article
+                        className="card source"
+                        data-annotated={annotated}
+                      >
+                        <div className="row">
+                          <h2>Client request</h2>
+                          <button
+                            className="edit"
+                            onClick={() => start("Edit request", raw)}
+                          >
+                            <PenLine />
+                            Edit
+                          </button>
+                        </div>
+                        <div
+                          className="original"
+                          key={p.id + ":" + s.messages.length}
+                        >
+                          {s.messages.map(original)}
+                        </div>
+                        <div className="legend">
+                          <button className="jump" onClick={showReview}>
+                            Review <ArrowDown size={13} />
+                          </button>
+                          {s.rows.some((r) => r.quote) && (
+                            <button
+                              className="annotation-toggle"
+                              aria-pressed={annotated}
+                              onClick={() => setAnnotated((v) => !v)}
+                            >
+                              {annotated ? (
+                                <EyeOff size={15} />
+                              ) : (
+                                <Eye size={15} />
+                              )}
+                              {annotated
+                                ? "Hide annotations"
+                                : "Show annotations"}
+                            </button>
+                          )}
+                          {annotated && (
+                            <div className="annotation-key">
+                              <span className="Confirmed">Confirmed</span>
+                              <span className="Unclear">Unclear</span>
+                            </div>
+                          )}
+                        </div>
+                        <button
+                          className="btn pale w-full"
+                          onClick={() => start("Add client reply")}
+                        >
+                          <Reply />
+                          Add client reply
+                        </button>
+                      </article>
+                      <article className="card follow">
+                        <div className="row">
+                          <h3>
+                            <MessagesSquare />
+                            Client follow-up
+                          </h3>
+                          <b>{selectedQuestions} selected</b>
+                        </div>
+                        <p>
+                          {open.length
+                            ? "Review the questions to ask before you commit to the scope."
+                            : "Check the draft for anything else to ask."}
+                        </p>
+                        <button
+                          onClick={() => {
+                            switchTab("Questions");
+                            document.getElementById("review")?.scrollIntoView();
+                          }}
+                        >
+                          Review questions <ArrowRight />
+                        </button>
+                      </article>
+                      <div className="privacy">
+                        <LockKeyhole />
+                        {session.name
+                          ? cloud
+                            ? "Encrypted account · 2FA enabled"
+                            : "Local account · 2FA enabled"
+                          : "Guest review on this device"}
+                        <button onClick={() => start("Clear data")}>
+                          Clear data
+                        </button>
+                      </div>
+                    </aside>
+                    <section
+                      className="card panel"
+                      id="review"
+                      tabIndex={-1}
+                      aria-label="Project review"
+                    >
+                      <div className="tabs">
+                        <TabRule index={tabs.indexOf(tab)} />
+                        {tabs.map((t, i) => {
+                          const Icon = icons[i];
+                          return (
+                            <button
+                              key={t}
+                              aria-pressed={tab === t}
+                              onClick={() => switchTab(t)}
+                            >
+                              <Icon />
+                              {t}
+                            </button>
+                          );
+                        })}
+                      </div>
+                      <div key={tab + p.id} className="content" data-view={tab}>
+                        {tab === tabs[0] ? (
+                          audit
+                        ) : (
+                          <>
+                            <div className="page-title">
+                              <Stationery screen={tab} />
+                              <div>
+                                <h2>{tab}</h2>
+                                <small>
+                                  {tab === "Draft brief"
+                                    ? "Edit the brief before sharing it."
+                                    : tab === "Questions"
+                                      ? selectedQuestions +
+                                        " selected for the client"
+                                      : s.list.filter((x) => x.checked).length +
+                                        " of " +
+                                        s.list.length +
+                                        " complete"}
+                                </small>
+                              </div>
+                            </div>
+                            {output(tab)}
+                            {tab === "Draft brief"
+                              ? Object.entries(s.fields).map(([k, v]) => (
+                                  <label className="field" key={k}>
+                                    {k}
+                                    <textarea
+                                      rows={Math.min(
+                                        9,
+                                        Math.max(2, v.split("\n").length),
+                                      )}
+                                      value={v}
+                                      onChange={(e) =>
+                                        set({
+                                          ...s,
+                                          dirty: true,
+                                          fields: {
+                                            ...s.fields,
+                                            [k]: e.target.value,
+                                          },
+                                        })
+                                      }
+                                    />
+                                  </label>
+                                ))
+                              : editor(tab === "Questions")}
+                          </>
+                        )}
+                      </div>
+                    </section>
+                  </div>
+                )}
+              </div>
+            </main>
+          )}
           <footer>
             <div className="wrap">
               <div className="foot-cta">

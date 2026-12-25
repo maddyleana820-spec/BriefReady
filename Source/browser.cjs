@@ -14,7 +14,7 @@ const { chromium } = require("playwright"),
     await p.goto(
       require("url").pathToFileURL(
         require("path").resolve(__dirname, "dist/index.html"),
-      ).href,
+      ).href + "#project",
     );
     p.setDefaultTimeout(15000);
     const click = (name) =>
