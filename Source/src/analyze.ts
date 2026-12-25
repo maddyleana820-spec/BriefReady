@@ -23,37 +23,76 @@ export const samples = {
     "Our current site looks outdated. Want something simple and mobile-friendly ASAP.",
 };
 
+// Amounts: "$800", "₹20,000", "50k", "2 lakh", "20-30k", "20 hazaar".
+const num = String.raw`\d+(?:,\d+)*(?:\.\d+)?`;
+const span =
+  num + String.raw`(?:\s*(?:-|–|to|se)\s*(?:[$€£₹]\s*|Rs\.?\s*)?${num})?`;
+const unit = String.raw`\s*(?:k|lakhs?|lacs?|crores?|cr|hazaa?r|hajaa?r|thousand|million)\b`;
+const money = String.raw`\s*(?:dollars?|rupees|rupaye|rs|usd|inr|euros?|bucks)\b`;
+const people = String.raw`(?!\d|[,.]\d|\s*(?:\+\s*)?(?:users|customers|members|visitors|followers|products|items|students|people|orders|downloads|views|words|photos|images|sq|days?|weeks?|months?|years?|pages?|din|hafte|mahine|%)\b)`;
+const lead = String.raw`(?:(?:budget(?:\s+(?:is|of|hai|ka))?:?|under|up to|upto|max(?:imum)?|below|around|about|approx(?:imately)?\.?|roughly|within)\s*)`;
+const budgetPattern = new RegExp(
+  String.raw`(?<![\w.,])(?:${lead}*(?:(?:[$€£₹]|USD|INR|Rs\.?)\s*${span}(?:${unit})?|${span}${unit}(?:${money})?|${span}${money})|budget(?:\s+(?:is|of|hai|ka|around|about|under|max|approx(?:imately)?|roughly|up to|within))*\s*[:=-]?\s*${span})${people}`,
+  "gi",
+);
+const scale: Record<string, number> = {
+  k: 1e3,
+  h: 1e3,
+  t: 1e3,
+  l: 1e5,
+  c: 1e7,
+  m: 1e6,
+};
+/** Numeric form of a quoted amount, so "2 lakh" equals "₹200,000". */
+export function amount(quote: string): number[] {
+  const values = [...quote.matchAll(/\d+(?:,\d+)*(?:\.\d+)?/g)].map((m) =>
+    Number(m[0].replace(/,/g, "")),
+  );
+  const suffix = quote.match(
+    /\d\s*(k|lakhs?|lacs?|crores?|cr|hazaa?r|hajaa?r|thousand|million)\b/i,
+  )?.[1][0];
+  return values.map((n) => n * (suffix ? scale[suffix.toLowerCase()] : 1));
+}
+
 export function analyze(raw: string) {
   const rows: Finding[] = [];
   function add(label: string, re: RegExp, q = "", priority = 1, key = label) {
     for (const m of raw.matchAll(re)) {
       let a = m.index,
         b = a + m[0].length;
-      if (rows.some((r) => a < r.b && b > r.a)) continue;
+      const taken = () => rows.some((r) => a < r.b && b > r.a);
+      // Keep "users can book classes" when "and get reminders" is already cited.
+      while (label === "Feature" && taken()) {
+        const cut = raw.slice(a, b).toLowerCase().lastIndexOf(" and ");
+        if (cut < 0) break;
+        b = a + cut;
+      }
+      if (taken()) continue;
+      const quote = raw.slice(a, b);
       const prior = raw
         .slice(Math.max(0, a - 100), a)
         .split(/[.!?;\n]|\b(?:but|instead)\b/i)
-        .pop()!;
+        .pop()!
+        .replace(/\bno (?:rush|hurry|problem|worries|issues?)\b/gi, "");
       const after = raw.slice(b, b + 45);
       const doubt =
-        /\b(?:considering|perhaps|not sure|undecided|potential|possible|remove|drop|skip|cancel|maybe|might|possibly|optional|no|not|never|exclude|without|don.t|won.t|could consider|or|unsure|avoid|existing|current|later|if possible)\b/i.test(
+        /\b(?:considering|perhaps|not sure|undecided|potential|possible|remove|drop|skip|cancel|maybe|might|possibly|optional|no|not|never|exclude|without|don.t|won.t|could consider|or|unsure|avoid|existing|current|previous|old|former|later|if possible|used to have|(?:site|app|store|version|website) had|shayad)\b/i.test(
           prior,
         ) ||
-        /^\s*(?:or\b|is excluded|is unnecessary|is optional|isn.t|is not|later\b|\?)/i.test(
+        /^\s*(?:or\b|is excluded|is unnecessary|is optional|isn.t|is not|later\b|\?|(?:feature |wala |wali )?(?:nahi|nahin|nhi|mat|hata do|hatao)\b)/i.test(
           after,
         );
       const question =
         q ||
         (doubt
-          ? "Could you confirm whether “" + m[0] + "” is in scope for launch?"
+          ? "Could you confirm whether “" + quote + "” is in scope for launch?"
           : "");
-      if (raw.slice(a, b) !== m[0]) throw Error("Citation mismatch");
       rows.push({
         label,
         key,
         a,
         b,
-        quote: m[0],
+        quote,
         status: question ? "Unclear" : "Confirmed",
         question,
         priority,
@@ -63,6 +102,11 @@ export function analyze(raw: string) {
   add(
     "Content owner",
     /\b(?:we|i|you|client|team|they)(?:(?:['’]ll| will| can| shall| to)? (?:provide|send|supply|write|handle|share|create|prepare|deliver|give)(?:s|ing)?) [^.!?;\n]{0,60}?(?:copy|text|assets|photos?|images?|content|logos?|branding|graphics|photography|videos?|hosting|domain)(?:,? (?:and |& )?(?:the )?(?:copy|text|assets|photos?|images?|content|logos?|branding|videos?|hosting|domain))*\b/gi,
+  );
+  // Hinglish: "photos hum denge", "content main bhej dunga".
+  add(
+    "Content owner",
+    /\b(?:(?:copy|text|photos?|images?|content|logo|videos?|hosting|domain)(?: (?:aur|and) (?:copy|text|photos?|images?|content|logo|videos?|hosting|domain))* (?:hum|ham|main|mai) |(?:hum|ham|main|mai) (?:copy|text|photos?|images?|content|logo|videos?|hosting|domain)(?: (?:aur|and) (?:copy|text|photos?|images?|content|logo|videos?|hosting|domain))* )(?:khud )?(?:de denge|de dunga|de dungi|denge|dunga|dungi|bhej denge|bhej dunga|bhej dungi|bhejenge|provide karenge)\b/gi,
   );
   add(
     "Deliverable",
@@ -82,16 +126,22 @@ export function analyze(raw: string) {
   );
   add(
     "Feature",
-    /\b(?:loyalty program|customer portal|chat support|wishlist|blog section|membership|multi.language|product filters?|newsletter signup|contact form|contact us form|appointment scheduler|product listings?|reservations?|online orders?|live chat|file uploads?|shopping basket|user accounts?|database|product search|push notifications?|API integration|email alerts?|menu|mobile[- ]friendly|responsive(?: design)?|sign[- ]?up(?: form)?|log[- ]?in|registration|authentication|(?:online )?(?:booking|ordering|payments?)(?: system| gateway)?|shopping cart|cart|checkout|search(?: bar)?|filtering|reviews|maps?|chatbot|whatsapp|analytics|seo|cms|admin panel|social links|dark mode|product catalog(?:ue)?|testimonials|image slider|integration|newsletter form|form|stripe|paypal)\b/gi,
+    /\b(?:loyalty program|customer portal|chat support|wishlist|blog section|membership|multi.language|product filters?|newsletter signup|contact form|contact us form|appointment scheduler|product listings?|reservations?|online orders?|live chat|file uploads?|shopping basket|user accounts?|database|product search|push notifications?|API integration|email alerts?|menu|mobile[- ]friendly|responsive(?: design)?|sign[- ]?up(?: form)?|log[- ]?in|registration|authentication|(?:online )?(?:booking|ordering|payments?)(?: system| gateway)?|shopping cart|cart|checkout|search(?: bar)?|filtering|reviews|maps?|chatbot|whatsapp|analytics|seo|cms|admin panel|social links|dark mode|product catalog(?:ue)?|testimonials|image slider|integration|newsletter form|form|stripe|paypal|razorpay|phonepe|paytm|g ?pay|upi|cod|cash on delivery|net ?banking|order tracking|invoic(?:e|es|ing)|notifications?|reminders?|calendar)\b/gi,
+  );
+  // What end users do, stopping before a date, price or new clause.
+  add(
+    "Feature",
+    /\b(?:members|customers|users|people|students|visitors|patients|guests|parents|teachers|buyers|sellers|staff|admins?|owners|employees|drivers|doctors) (?:can|could|should|must|will|need to|have to|want to|should be able to|to be able to|to) (?:(?!\bby (?=\d|the |next |end |jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec|mon|tue|wed|thu|fri|sat|sun)|\b(?:before|within|budget|under|around|but)\b|[$€£₹]|\d)[^.!?;,\n]){3,80}(?<=\w)/gi,
+  );
+  add(
+    "Feature",
+    /\b(?:log|customers|users|members|students|patients) (?:(?!\b(?:budget|tak)\b|\d)[^.!?;,\n]){2,50} (?:kar|de|dekh|le|book) (?:sake|saken|sakein|sakte|paye)\b/gi,
   );
   add(
     "Timeline",
-    /\b(?:by |before |on |until |due |within |in )?(?:\d{4}-\d\d?-\d\d?|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|(?:\d{1,2}(?:st|nd|rd|th)? (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,2}(?:st|nd|rd|th)?)(?:,? \d{4})?|\d+ (?:days?|weeks?|months?))\b/gi,
+    /\b(?:by |before |on |until |due |within |in )?(?:the )?(?:\d{4}-\d\d?-\d\d?|\d{1,2}[\/.-]\d{1,2}[\/.-]\d{2,4}|(?:\d{1,2}(?:st|nd|rd|th)? (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]* \d{1,2}(?:st|nd|rd|th)?)(?:,? \d{4})?|\d{1,2}(?:st|nd|rd|th)? of (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*(?:,? \d{4})?|(?:\d+(?:\s?-\s?\d+)?|one|two|three|four|five|six|eight|ten) (?:days?|weeks?|months?|din|hafte|hafton|mahine|mahino)(?: (?:mein|me|main|ke andar|tak))?)\b(?! (?:ago|of (?:support|maintenance|experience)))/gi,
   );
-  add(
-    "Budget",
-    /(?:(?:budget(?: is| of|:)?|under|up to|max|below|around) *)?(?:(?:[$€£₹]|USD|INR|Rs\.?) *\d[\d,.]*\d[kK]?|\d[\d,.]*\d *[kK]? *(?:dollars|rupees|USD|INR|euros))\b/gi,
-  );
+  add("Budget", budgetPattern);
   add(
     "Platform",
     /\b(?:WordPress|Wix|Squarespace|Shopify|Webflow|React|Figma|HTML|Android|iOS|Chrome|Safari|WCAG [\d.]+ AA)\b/gi,
@@ -102,7 +152,7 @@ export function analyze(raw: string) {
   );
   add(
     "Design direction",
-    /\b(?:modern|sleek|clean|minimal(?:ist)?|beautiful|professional|attractive|elegant|premium|nice|cool|stylish|outdated|bold|user[- ]friendly|intuitive|eye[- ]catching|stunning|aesthetic|fresh)\b/gi,
+    /\b(?:modern|sleek|clean|minimal(?:ist)?|beautiful|professional|attractive|elegant|premium|nice|cool|stylish|outdated|bold|user[- ]friendly|intuitive|eye[- ]catching|stunning|aesthetic|fresh|badhiya|sundar|mast)\b/gi,
     "Could you share a reference that shows the look and feel you want?",
     2,
   );
@@ -113,13 +163,26 @@ export function analyze(raw: string) {
   );
   add(
     "Target date",
-    /\b(?:by |before |this )?(?:next (?:month|week|year|weekend)|(?:our )?demo day|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|soon|asap|quickly|urgent(?:ly)?|as soon as possible|end of (?:the )?(?:month|week)|right away)\b/gi,
+    /\b(?:by |before |this )?(?:next (?:month|week|year|weekend)|(?:our )?demo day|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|soon|asap|quickly|urgent(?:ly)?|as soon as possible|end of (?:the )?(?:month|week)|right away|jaldi|jaldi se jaldi|kal tak|agle (?:hafte|mahine|saal)|is (?:hafte|mahine))\b/gi,
     "What exact date do you want to go live?",
   );
   add(
     "Price range",
-    /\b(?:affordable|cheap|low[- ]cost|budget[- ]friendly|reasonable)\b/gi,
+    /\b(?:affordable|cheap|low[- ]cost|budget[- ]friendly|reasonable|sasta|sasti|saste|kam budget)\b/gi,
     "What budget range should we work within?",
+  );
+  // Hindi script: common project words only. \b does not work here.
+  const hi = (words: string) =>
+    new RegExp(
+      "(?<![\\u0900-\\u097F])(?:" + words + ")(?![\\u0900-\\u097F])",
+      "g",
+    );
+  add("Deliverable", hi("वेबसाइट|ऐप|एप|लोगो|पोस्टर|वीडियो"));
+  add("Feature", hi("ऑनलाइन ऑर्डर|ऑनलाइन बुकिंग|बुकिंग|भुगतान|पेमेंट|लॉगिन|मेन्यू|मेनू"));
+  add("Timeline", hi("\\d+ (?:दिन|हफ्ते|हफ़्ते|महीने)(?: में| के अंदर)?"));
+  add(
+    "Budget",
+    hi("(?:बजट )?₹?\\d[\\d,]* ?(?:हजार|हज़ार|लाख|करोड़|रुपये|रुपए)(?: रुपये)?"),
   );
   const counts = rows
     .filter((r) => ["Page scope", "Deliverable"].includes(r.label))
@@ -164,13 +227,16 @@ export function analyze(raw: string) {
       const competing = ["Timeline", "Budget"].includes(k)
         ? new Set(
             matches.map((x) =>
-              x.quote
-                .toLowerCase()
-                .replace(
-                  /^(?:(?:budget(?: is| of|:)?|by|on|before|due)\s*)/i,
-                  "",
-                )
-                .replace(/[, ]/g, ""),
+              k === "Budget"
+                ? amount(x.quote).join("-")
+                : x.quote
+                    .toLowerCase()
+                    .replace(
+                      /^(?:(?:by|on|before|due|within|in|until|the)\s+)+/,
+                      "",
+                    )
+                    .replace(/ (?:mein|me|main|ke andar|tak)$/, "")
+                    .replace(/[, ]/g, ""),
             ),
           ).size > 1
         : matches.some(

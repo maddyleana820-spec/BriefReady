@@ -16,7 +16,7 @@
   --glass: #ffffffcf;
 }
 :root:not(.dark) .room {
-  background-image: url("./daylight.png");
+  background-image: url("./daylight.webp");
   background-color: #e5edf5;
 }
 :root:not(.dark) .screen {

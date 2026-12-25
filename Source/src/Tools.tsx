@@ -30,6 +30,7 @@ import {
   priorities,
 } from "./projects";
 import { downloadBrief } from "./pdf";
+import { Backup } from "./Share";
 import "./tools.css";
 export const tools = [
   "Projects",
@@ -192,7 +193,9 @@ export function ToolBody({
   commit,
   open,
   change,
+  say,
 }: {
+  say: (v: string) => void;
   action: string;
   book: Book;
   p: Project;
@@ -326,6 +329,7 @@ export function ToolBody({
         <button className="btn blue mt-4" onClick={() => open("New review")}>
           New project <ArrowRight />
         </button>
+        <Backup book={book} change={change} say={say} />
       </div>
     );
   if (action === tools[1])

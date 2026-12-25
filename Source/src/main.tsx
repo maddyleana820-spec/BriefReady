@@ -23,6 +23,7 @@ import { Cursor } from "./Cursor";
 import { Desk, FoldMark, TabRule } from "./Desk";
 import { MotionChoice, Stationery } from "./Stationery";
 import { Theme } from "./Theme";
+import { Share, ChatImport, Backup } from "./Share";
 import licenses from "../THIRD-PARTY.txt?raw";
 import { useState, useEffect, useRef, Fragment, useCallback } from "react";
 import { createRoot } from "react-dom/client";
@@ -349,6 +350,11 @@ function App({ session }: { session: Session }) {
             <Copy />
             Copy{!t ? " all" : ""}
           </button>
+          <Share
+            text={value}
+            subject={"Project brief: " + project}
+            say={toast}
+          />
         </div>
         {!t && <pre>{value}</pre>}
       </>
@@ -965,6 +971,7 @@ function App({ session }: { session: Session }) {
             open={start}
             change={change}
             book={book}
+            say={toast}
           />
         ) : action === "Rename project" ? (
           <form
@@ -1017,7 +1024,8 @@ function App({ session }: { session: Session }) {
           </>
         ) : action === "Clear data" ? (
           <>
-            <p>
+            <Backup book={book} change={change} say={toast} />
+            <p className="mt-4">
               Remove ALL projects, approvals and version history from{" "}
               {session.name ? "your account" : "this browser"}?
             </p>
@@ -1031,10 +1039,10 @@ function App({ session }: { session: Session }) {
         ) : action === "How it works" ? (
           <>
             <p>
-              Open New review and paste one English request. Select Show
-              annotations to see which phrases have findings. Choose an
-              underlined phrase to inspect it. Filter by status to see what
-              still needs a decision.
+              Open New review and paste one request in English or Hinglish, or
+              import a WhatsApp chat. Select Show annotations to see which
+              phrases have findings. Choose an underlined phrase to inspect it.
+              Filter by status to see what still needs a decision.
             </p>
             <p>
               Use Projects to switch between briefs. Open the readiness ring to
@@ -1106,6 +1114,7 @@ function App({ session }: { session: Session }) {
                 <Presets value={preset} onSelect={choose} />
               </div>
             )}
+            <ChatImport onText={write} />
             <textarea
               key={action}
               aria-label="Client message"

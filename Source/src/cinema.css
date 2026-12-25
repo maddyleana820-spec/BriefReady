@@ -37,7 +37,7 @@
 .room {
   position: fixed;
   inset: 0;
-  background: #10162f url("./room.png") center center/cover no-repeat;
+  background: #10162f url("./room.webp") center center/cover no-repeat;
   pointer-events: none;
   animation: lights-up 1.8s ease-out backwards;
 }
