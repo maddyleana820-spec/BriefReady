@@ -17,6 +17,7 @@ Scripts drove a real Edge browser against a local copy of the site at desktop an
 - The no-sign-in demo from first answer to approved change, including the receipt.
 - PDF export with a Hindi and emoji title.
 - AI screens, using a stand-in AI with fixed replies.
+- On the live site with real Gemini: questions about a budget, pricing and the website, client replies in English and Hinglish, missed details, and one made-up chat screenshot. This was a handful of tries, not a measured score. Google was sometimes too busy to answer, and the rules answered instead.
 
 Before these last changes, the live site also answered 476 requests from ten simulated visitors with no failures.
 
@@ -34,6 +35,6 @@ An earlier finals version scored 89 and 36. The scores fell because the rules no
 ## Not tested
 
 - Real clients or freelancers
-- Real Gemini or Claude replies
+- How accurate Gemini is over many messages, and any real Claude replies
 - A real microphone, or a real UPI payment
 - A physical phone, Safari or Firefox

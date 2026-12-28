@@ -83,7 +83,7 @@ it("fails cleanly on limits, blocked, cut-off and malformed replies", async () =
   answer(said({ wrong: true }));
   await expect(ask()).rejects.toThrow();
 });
-it("moves to the next model when one is busy, but not on a bad key", async () => {
+it("tries again, then a backup, when Gemini is busy, but not on a bad key", async () => {
   let calls: string[] = [];
   const reply = (busy: number, status: number) => {
     calls = [];
@@ -96,7 +96,10 @@ it("moves to the next model when one is busy, but not on a bad key", async () =>
   };
   reply(1, 503);
   expect((await chat(ai, [], "", "hi", [])).answer).toBe("ok");
-  expect(calls).toEqual(["gemini-3.5-flash-lite", "gemini-3.6-flash"]);
+  expect(calls).toEqual(["gemini-3.5-flash-lite", "gemini-3.5-flash-lite"]);
+  reply(2, 503);
+  expect((await chat(ai, [], "", "hi", [])).answer).toBe("ok");
+  expect(calls[2]).toBe("gemini-3.1-flash-lite");
   reply(9, 429);
   await expect(chat(ai, [], "", "hi", [])).rejects.toThrow("429");
   expect(calls).toHaveLength(3);

@@ -35,4 +35,4 @@
 
 ## Off unless the site owner turns it on
 
-AI in Ask Briefly, AI warnings about wrongly confirmed points, and reading a chat screenshot. These were tested only with a stand-in AI, not with real Gemini or Claude replies.
+AI in Ask Briefly, AI warnings about wrongly confirmed points, and reading a chat screenshot. The live site uses Google Gemini on a free key. When Google is busy, Briefly answers from its built-in rules and says so. Claude was tested only with a stand-in.
