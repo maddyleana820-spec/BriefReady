@@ -53,6 +53,9 @@ it("asks Gemini and still drops quotes the client never wrote", async () => {
     "user",
   ]);
   expect(sent.systemInstruction.parts[0].text).toContain("You are Briefly");
+  expect(sent.systemInstruction.parts[0].text).toContain(
+    "write the complete message itself",
+  );
   expect(
     sent.generationConfig.responseFormat.text.schema.properties,
   ).toHaveProperty("answer");
