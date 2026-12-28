@@ -8,7 +8,7 @@ import type { AI } from "./ai.js";
 export function claude(
   env: Record<string, string | undefined>,
 ): AI | undefined {
-  const key = env.ANTHROPIC_API_KEY;
+  const key = env.ANTHROPIC_API_KEY?.trim();
   if (!key && env.BRIEFREADY_AI !== "gateway") return;
   const limits = { timeout: 28000, maxRetries: 1 };
   return async ({ system, messages, schema }) => {

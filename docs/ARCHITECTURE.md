@@ -15,7 +15,7 @@ flowchart LR
   UI -->|"encrypted projects"| API
   Client -->|"private link"| API
   API --> DB[("Postgres")]
-  API -.->|"optional, off by default"| Claude["Claude AI"]
+  API -.->|"optional, needs a key"| Model["Gemini or Claude AI"]
   Apps["Claude and other AI apps"] --> MCP
   MCP --> Rules2["The same rules"]
 ```

@@ -1,3 +1,4 @@
+import { terms, type Maker } from "./maker";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ImageUp, Mail, MessageCircle, Upload, Save } from "lucide-react";
 import { api, hosted } from "./Account";
@@ -89,14 +90,14 @@ export function ChatImport({
     photo = useRef<HTMLInputElement>(null);
   const [chat, set] = useState<ChatMessage[]>([]),
     [who, pick] = useState(""),
-    [able, allow] = useState(false),
+    [by, allow] = useState<Maker>(),
     [busy, wait] = useState(false),
     [note, tell] = useState(""),
     [error, fail] = useState("");
   useEffect(() => {
     if (hosted)
-      api<{ on: boolean }>("ai").then(
-        (r) => allow(r.on),
+      api<{ on: boolean; by?: Maker }>("ai").then(
+        (r) => allow(r.on ? r.by || "Claude" : undefined),
         () => {},
       );
   }, []);
@@ -148,7 +149,7 @@ export function ChatImport({
             const r = await api<{
               messages?: { side: string; text: string }[];
             }>("read-image", { image: await shrink(file) });
-            if (!r.messages) throw Error("Claude could not read it just now.");
+            if (!r.messages) throw Error(by + " could not read it just now.");
             if (!r.messages.length)
               throw Error("No readable messages in that picture.");
             const list = r.messages.map((m) => ({
@@ -157,7 +158,7 @@ export function ChatImport({
             }));
             const left = list.some((m) => m.from === "Left side");
             choose(list, left ? "Left side" : list[0].from);
-            tell("Read by Claude AI. Check it against the screenshot.");
+            tell(`Read by ${by} AI. Check it against the screenshot.`);
           } catch (x) {
             fail(
               (x instanceof Error && x.message) ||
@@ -177,24 +178,20 @@ export function ChatImport({
           <Upload />
           Import WhatsApp chat
         </button>
-        {able && (
+        {by && (
           <button
             type="button"
             className="btn"
             disabled={busy}
-            title="Sends the picture to Claude AI to read the text"
+            title={`Sends the picture to ${by} AI to read the text`}
             onClick={() => photo.current?.click()}
           >
             <ImageUp />
-            {busy ? "Reading…" : "Read a screenshot with Claude AI"}
+            {busy ? "Reading…" : `Read a screenshot with ${by} AI`}
           </button>
         )}
       </div>
-      {able && (
-        <p className="hint">
-          A screenshot is sent to Anthropic, which may keep it for 30 days.
-        </p>
-      )}
+      {by && <p className="hint">A screenshot is sent {terms[by]}</p>}
       {asking ? (
         <fieldset className="who">
           <legend>

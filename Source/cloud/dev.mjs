@@ -9,7 +9,7 @@ const root = new URL("../", import.meta.url);
 for (const [from, to] of [
   ["mcp/http.ts", "dist/dev-mcp.mjs"],
   ["cloud/app.ts", "dist/dev-app.mjs"],
-  ["cloud/claude.ts", "dist/dev-claude.mjs"],
+  ["cloud/provider.ts", "dist/dev-provider.mjs"],
 ])
   buildSync({
     absWorkingDir: fileURLToPath(root),
@@ -23,44 +23,46 @@ for (const [from, to] of [
     },
   });
 const { handle, schema } = await import("../dist/dev-app.mjs");
-const { claude } = await import("../dist/dev-claude.mjs");
+const { provider } = await import("../dist/dev-provider.mjs");
 const { handleMcp } = await import("../dist/dev-mcp.mjs");
 const port = Number(process.env.PORT || 4555);
 const db = new PGlite();
 for (const s of schema) await db.query(s);
 const env = {
   key: "ab".repeat(32), // development only
+  ...provider(process.env),
   // FAKE_AI=1 gives fixed replies, to test the screens without an AI service.
-  ai: process.env.FAKE_AI
-    ? async ({ system }) =>
-        system.includes("List only project details")
+  ...(process.env.FAKE_AI && {
+    by: process.env.FAKE_AI === "Gemini" ? "Gemini" : "Claude",
+    ai: async ({ system }) =>
+      system.includes("List only project details")
+        ? {
+            items: [
+              {
+                quote: "a diet plan section",
+                label: "Feature",
+                clear: false,
+                question: "Who writes the diet plans?",
+              },
+              {
+                quote: "words the client never wrote",
+                label: "Feature",
+                clear: true,
+                question: "",
+              },
+            ],
+            doubts: [{ quote: "Budget 40k", reason: "Test doubt." }],
+          }
+        : system.includes("screenshot of a chat")
           ? {
-              items: [
-                {
-                  quote: "a diet plan section",
-                  label: "Feature",
-                  clear: false,
-                  question: "Who writes the diet plans?",
-                },
-                {
-                  quote: "words the client never wrote",
-                  label: "Feature",
-                  clear: true,
-                  question: "",
-                },
+              messages: [
+                { side: "left", text: "Need a logo, budget 8k" },
+                { side: "right", text: "Sure, by when?" },
+                { side: "left", text: "By 5 March" },
               ],
-              doubts: [{ quote: "Budget 40k", reason: "Test doubt." }],
             }
-          : system.includes("screenshot of a chat")
-            ? {
-                messages: [
-                  { side: "left", text: "Need a logo, budget 8k" },
-                  { side: "right", text: "Sure, by when?" },
-                  { side: "left", text: "By 5 March" },
-                ],
-              }
-            : { answer: "Test reply.", quotes: ["Budget 40k", "made up"] }
-    : claude(process.env),
+          : { answer: "Test reply.", quotes: ["Budget 40k", "made up"] },
+  }),
   google: process.env.GOOGLE_CLIENT_ID
     ? {
         id: process.env.GOOGLE_CLIENT_ID,

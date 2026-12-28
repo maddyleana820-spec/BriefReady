@@ -1,6 +1,6 @@
 import { neon } from "@neondatabase/serverless";
 import { handle, schema, type Env } from "../cloud/app.js";
-import { claude } from "../cloud/claude.js";
+import { provider } from "../cloud/provider.js";
 let ready: Promise<Env> | undefined;
 async function setup(): Promise<Env> {
   const url = process.env.DATABASE_URL,
@@ -20,7 +20,7 @@ async function setup(): Promise<Env> {
   return {
     query,
     key,
-    ai: claude(process.env),
+    ...provider(process.env),
     google: id && secret ? { id, secret } : undefined,
   };
 }

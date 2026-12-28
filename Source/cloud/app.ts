@@ -23,6 +23,8 @@ export type Env = {
   query: Query;
   key: string;
   ai?: AI;
+  /** Whose AI it is, for the notice beside it. */
+  by?: "Claude" | "Gemini";
   /** Google sign-in for Gmail. Without it the Gmail option stays hidden. */
   google?: { id: string; secret: string; api?: string };
 };
@@ -639,7 +641,7 @@ export async function handle(request: Request, env: Env): Promise<Response> {
         throw new Problem("This change was already answered.", 409);
       return reply(await room());
     }
-    if (route === "ai") return reply({ on: !!env.ai });
+    if (route === "ai") return reply({ on: !!env.ai, by: env.by });
     if (route === "gmail") return reply({ id: env.google?.id });
     // Google needs a server to finish sign-in. The result goes straight to the
     // browser, which reads Gmail itself. Nothing here is stored or logged.
@@ -700,7 +702,8 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       const messages = body.messages;
       if (
         !Array.isArray(messages) ||
-        !messages.length ||
+        // Briefly can chat before there is a project.
+        (route === "find" && !messages.length) ||
         !messages.every((m: unknown) => typeof m === "string") ||
         messages.join("").length > 16000
       )

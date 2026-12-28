@@ -322,6 +322,10 @@ it("drops AI quotes the client never wrote, and says when AI is off", async () =
   };
   expect((await call("ai")).on).toBe(true);
   expect((await call("chat", ask)).quotes).toEqual(["Budget 40k"]);
+  // With no project open, Briefly still answers. "find" needs a message.
+  expect((await call("chat", { ...ask, messages: [] })).answer).toBe("40k");
+  expect(sent.system).toContain("no project is open");
+  expect((await call("find", { ...ask, messages: [] })).status).toBe(400);
   await call("chat", {
     ...ask,
     history: [

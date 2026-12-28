@@ -9,20 +9,23 @@ import {
   type Hint,
   type Reply,
 } from "./helper";
-import { firsts, hello, pasted, reply, type Said } from "./briefly";
+import { firsts, guide, hello, pasted, reply, type Said } from "./briefly";
+import { terms, type Maker } from "./maker";
 import { nameOf, type Project } from "./projects";
 import { Voice } from "./Voice";
 type Entry = Said & { from: "you" | "rules" | "ai" };
 const choice = "briefready.ai";
-const saved = () => {
+const saved = (key: string) => {
+  let was: string | null = null;
   try {
-    return localStorage.getItem(choice) === "on";
-  } catch {
-    return false;
-  }
+    was = localStorage.getItem(key);
+  } catch {}
+  // On unless this person turned it off. The notice sits by the message box.
+  // Sending a client's messages to Gemini is the exception: that starts off.
+  return was === null ? key === choice : was === "on";
 };
 
-/** Briefly, the website's own assistant. Rules answer by default; Claude is opt-in. */
+/** Briefly, the website's own assistant. Claude answers when the site has it and it is not turned off; otherwise the rules do. */
 export function Chat({
   p,
   open,
@@ -43,8 +46,8 @@ export function Chat({
   doubt: (quote: string) => boolean;
   say: (v: string) => void;
 }) {
-  const [able, allow] = useState(false),
-    [ai, use] = useState(saved),
+  const [by, allow] = useState<Maker>(),
+    [picks, use] = useState<Record<string, boolean>>({}),
     [text, write] = useState(""),
     [busy, wait] = useState(false),
     [log, set] = useState<Entry[]>([]);
@@ -59,26 +62,30 @@ export function Chat({
     opener.current = document.activeElement as HTMLElement | null;
     box.current?.focus();
     if (hosted)
-      api<{ on: boolean }>("ai").then(
-        (r) => allow(r.on),
-        () => allow(false),
+      api<{ on: boolean; by?: Maker }>("ai").then(
+        (r) => allow(r.on ? r.by || "Claude" : undefined),
+        () => allow(undefined),
       );
   }, [open]);
   useEffect(() => {
     end.current?.scrollIntoView({ block: "nearest" });
   }, [log, busy]);
-  const smart = able && ai;
   const has = p.review.messages.some((m) => m.trim());
+  const key = by === "Gemini" && has ? choice + ".project" : choice;
+  const ai = picks[key] ?? saved(key);
+  const smart = by && ai;
   async function ask(q: string) {
     if (busy || !q.trim()) return;
     write("");
-    const past = log.slice(-8);
+    // A client message pasted here was only for the rules, so it stays here.
+    const past = log
+      .filter((e) => e.from !== "you" || !pasted(e.answer))
+      .slice(-8);
     const put = (e: Entry) => {
       if (project.current === p.id) set((l) => [...l, e]);
     };
     put({ from: "you", answer: q.trim(), quotes: [] });
-    if (!smart || !has || pasted(q))
-      return put({ from: "rules", ...reply(q, p) });
+    if (!smart || pasted(q)) return put({ from: "rules", ...reply(q, p) });
     wait(true);
     const body = { messages: p.review.messages, facts: facts(p) };
     try {
@@ -99,10 +106,12 @@ export function Chat({
         put({
           from: "ai",
           answer: r.items.length
-            ? "Claude found these details in the client’s own words. Add the ones you agree with."
+            ? by +
+              " found these details in the client’s own words. Add the ones you agree with."
             : known.length
-              ? "Claude found nothing else to add. The rules did not use these words:"
-              : "Claude found nothing the rules missed.",
+              ? by +
+                " found nothing else to add. The rules did not use these words:"
+              : by + " found nothing the rules missed.",
           quotes: r.items.length ? [] : known.map((x) => x.quote),
           hints: r.items,
           doubts,
@@ -117,7 +126,12 @@ export function Chat({
           })),
         });
         if (!r.answer) throw Error();
-        put({ from: "ai", answer: r.answer, quotes: r.quotes });
+        put({
+          from: "ai",
+          answer: r.answer,
+          quotes: r.quotes,
+          steps: guide(q, p)?.steps,
+        });
       }
     } catch (e) {
       const why = e instanceof Error && e.message;
@@ -126,7 +140,7 @@ export function Chat({
         ...r,
         from: "rules",
         answer:
-          (why || "Claude could not answer just now.") +
+          (why || by + " could not answer just now.") +
           " From the built-in rules:\n" +
           r.answer,
       });
@@ -176,7 +190,7 @@ export function Chat({
               <div key={i} className={"bubble " + e.from}>
                 {e.from !== "you" && (
                   <small>
-                    {e.from === "ai" ? "Briefly, with Claude AI" : "Briefly"}
+                    {e.from === "ai" ? `Briefly, with ${by} AI` : "Briefly"}
                   </small>
                 )}
                 <p>{e.answer}</p>
@@ -211,7 +225,7 @@ export function Chat({
                   </div>
                 ))}
                 {!!e.doubts?.length && (
-                  <p>Claude is not sure the client asked for these:</p>
+                  <p>{by} is not sure the client asked for these:</p>
                 )}
                 {e.doubts?.map((d) => (
                   <div className="hint-row" key={d.quote}>
@@ -270,7 +284,7 @@ export function Chat({
                 )}
               </div>
             ))}
-            {busy && <p className="thinking">Reading the messages…</p>}
+            {busy && <p className="thinking">Briefly is thinking…</p>}
             <div ref={end} />
           </div>
           <div className="chips">
@@ -314,21 +328,21 @@ export function Chat({
             </button>
           </form>
           <Voice compact value={text} onText={write} />
-          {able ? (
+          {by ? (
             <label className="ai-choice">
               <input
                 type="checkbox"
                 checked={ai}
                 onChange={(e) => {
-                  use(e.target.checked);
+                  use({ ...picks, [key]: e.target.checked });
                   try {
-                    localStorage.setItem(choice, e.target.checked ? "on" : "");
+                    localStorage.setItem(key, e.target.checked ? "on" : "");
                   } catch {}
                 }}
               />
               <span>
-                Use Claude AI. This sends your question and this project’s
-                messages to Anthropic, which may keep them for 30 days.
+                Use {by} AI. This sends your question
+                {has && " and this project’s messages"} {terms[by]}
               </span>
             </label>
           ) : (

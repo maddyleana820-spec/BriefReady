@@ -116,7 +116,7 @@ export function guide(question: string, p: Project): Said | undefined {
   if (/\b(privacy|private|my data|safe|secure)\b/.test(q))
     return {
       answer:
-        "My answers are worked out in your browser, so your question is not sent anywhere. Projects stay in this browser unless you sign in or create a client link. If this site offers Claude AI and you turn it on, your question and the project’s messages go to Anthropic.",
+        "Projects stay in this browser unless you sign in or create a client link. If the AI box below is ticked, your question and the open project’s messages go to the AI company named beside it. That note says what the company may do with them. Untick it and my answers are worked out in your browser.",
       quotes: [],
     };
   // "How do I…" is about the website. Without a project, so is everything else.

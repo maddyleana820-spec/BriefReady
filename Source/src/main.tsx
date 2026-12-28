@@ -1529,8 +1529,9 @@ function App({ session }: { session: Session }) {
             <p>
               Local rules may miss context. Verify the draft and mark uncertain
               quotes before exporting. The review runs in this browser. Text
-              goes to Claude only if you turn on Claude AI in Ask Briefly. Clear
-              data on shared devices.
+              goes to an AI company only when you send a question in Ask Briefly
+              with the AI box ticked, or read a screenshot. Clear data on shared
+              devices.
             </p>
             <p>
               Found something the client does not want? Open it and choose Not

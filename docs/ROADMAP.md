@@ -4,7 +4,7 @@
 
 1. Test with 5 freelancers on real messages, with their consent, and measure accuracy on those.
 2. Fix the remaining mistakes listed on the "How accurate it is" page, then measure on another new unseen set.
-3. Test the optional AI with real Claude replies, then decide whether to turn it on.
+3. Test the optional AI with real Gemini or Claude replies.
 
 **Later**
 
