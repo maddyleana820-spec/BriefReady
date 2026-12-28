@@ -1,9 +1,18 @@
 import { useState } from "react";
 import { QRCodeSVG } from "qrcode.react";
-import { Smartphone } from "lucide-react";
-import { rupees, stages, totals, upiLink, type Quote } from "./quote";
+import { Check, Copy, Smartphone } from "lucide-react";
+import {
+  approvedQuote,
+  priced,
+  rupees,
+  stages,
+  totals,
+  upiLink,
+  type Quote,
+} from "./quote";
+import type { Project } from "./projects";
 
-/** Opens the payer's own UPI app. BriefReady never touches the money. */
+/** For the payer's own UPI app. BriefReady never touches the money. */
 export function Pay({
   quote,
   sum,
@@ -16,6 +25,7 @@ export function Pay({
   what: string;
 }) {
   const link = upiLink(quote, sum, note);
+  const [copied, tell] = useState("");
   return (
     <div className="pay">
       <div className="qr">
@@ -33,12 +43,23 @@ export function Pay({
         <p>
           To {quote.payee.trim() || quote.upi} ({quote.upi})
         </p>
-        <a className="btn" href={link}>
-          <Smartphone /> Open UPI app
-        </a>
+        <button
+          type="button"
+          className="btn"
+          onClick={() =>
+            navigator.clipboard.writeText(quote.upi).then(
+              () => tell("Copied. Paste it in your UPI app."),
+              () => tell("Copy was blocked. Type the ID shown above."),
+            )
+          }
+        >
+          <Copy /> Copy UPI ID
+        </button>
+        <span role="status">{copied}</span>
         <small>
-          Scan with any UPI app and check the name before you pay. BriefReady
-          does not handle the money or know if it was paid.
+          Scan the code from another phone, or copy the ID and enter{" "}
+          {rupees(sum)}. Check the name before you pay. BriefReady does not
+          handle the money or know if it was paid.
         </small>
       </div>
     </div>
@@ -82,6 +103,81 @@ export function Stages({ quote }: { quote: Quote }) {
         </li>
       ))}
     </ol>
+  );
+}
+/** Which agreed payments have arrived, and whether work can start. */
+export function Payments({
+  p,
+  keep,
+}: {
+  p: Project;
+  keep: (p: Project) => void;
+}) {
+  const quote = approvedQuote(p);
+  if (!priced(quote)) return null;
+  const paid = p.paid || [];
+  const steps = stages(quote);
+  const first = steps[0].name === "To start" ? steps[0] : undefined;
+  const got = first && paid.find((x) => x.name === first.name);
+  return (
+    <section className="payments">
+      <h3>Payments</h3>
+      {first && (
+        <p role="status" className={got ? "here" : ""}>
+          {got
+            ? "Advance received. You can start work."
+            : `Wait for the ${rupees(first.amount)} advance before you start work.`}
+        </p>
+      )}
+      {steps.map((s) => {
+        const done = paid.find((x) => x.name === s.name);
+        return (
+          <div className="row" key={s.name}>
+            <span>
+              <strong>
+                {s.name}: {rupees(done?.amount ?? s.amount)}
+              </strong>
+              <small>
+                {done
+                  ? "Received " + new Date(done.at).toLocaleDateString()
+                  : "Not received yet"}
+              </small>
+            </span>
+            <button
+              type="button"
+              className="btn"
+              onClick={() =>
+                keep({
+                  ...p,
+                  time: Date.now(),
+                  paid: done
+                    ? paid.filter((x) => x !== done)
+                    : [
+                        ...paid,
+                        {
+                          name: s.name,
+                          amount: s.amount,
+                          at: new Date().toISOString(),
+                        },
+                      ],
+                })
+              }
+            >
+              {done ? (
+                "Undo"
+              ) : (
+                <>
+                  <Check /> Mark received
+                </>
+              )}
+            </button>
+          </div>
+        );
+      })}
+      <small className="hint">
+        Check your bank or UPI app first. BriefReady cannot see payments.
+      </small>
+    </section>
   );
 }
 export function PayToggle(props: Parameters<typeof Pay>[0]) {

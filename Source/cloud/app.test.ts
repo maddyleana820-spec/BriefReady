@@ -313,6 +313,10 @@ it("drops AI quotes the client never wrote, and says when AI is off", async () =
               clear: true,
               question: "",
             })),
+            doubts: [
+              { quote: "Budget 40k", reason: "Not theirs" },
+              { quote: "Budget 50k", reason: "Invented" },
+            ],
           }
     ) as any;
   };
@@ -330,9 +334,92 @@ it("drops AI quotes the client never wrote, and says when AI is off", async () =
   expect((await call("find", ask)).items.map((x: any) => x.quote)).toEqual([
     "diet plan section",
   ]);
+  expect((await call("find", ask)).doubts).toEqual([
+    { quote: "Budget 40k", reason: "Not theirs" },
+  ]);
+  env.ai = async (q) => {
+    sent = q;
+    return { messages: [{ side: "left", text: " Need a logo " }] } as any;
+  };
+  expect((await call("read-image", { image: "/9j/4AAQ" })).messages).toEqual([
+    { side: "left", text: "Need a logo" },
+  ]);
+  expect(sent.messages[0].content[0].source.data).toBe("/9j/4AAQ");
+  expect((await call("read-image", { image: "http://x.test/a" })).status).toBe(
+    400,
+  );
   env.ai = async () => {
     throw Error("402");
   };
   expect(await call("chat", ask)).toMatchObject({ off: true, status: 200 });
   env.ai = before;
+});
+
+it("runs a demo link without an account, with fixed wording only", async () => {
+  const made = await call("demo-create", {
+    title: "My own words",
+    brief: "My own words",
+  });
+  expect(made.status).toBe(200);
+  expect(made.expires).toBeLessThan(Date.now() + 2.1 * 3600000);
+  const token = made.token;
+  const room = await call("share-read", { token });
+  expect(JSON.stringify(room)).not.toContain("My own words");
+  expect(room).toMatchObject({
+    owner: "Asha Web Studio",
+    title: "Pune gym app",
+    opened: null,
+  });
+  expect((await call("demo-update", { token })).status).toBe(400);
+  await call("share-answer", {
+    token,
+    answers: room.questions.map((q: string) =>
+      /date/.test(q) ? "5 March 2027" : "",
+    ),
+  });
+  const next = await call("demo-update", { token });
+  expect(next.brief).toContain("5 March 2027");
+  expect(next.answers).toBe(null);
+  const ok = await call("share-approve", {
+    token,
+    name: "Ravi",
+    agree: true,
+    brief: next.brief,
+  });
+  expect(
+    (
+      await call("receipt", {
+        receipt: ok.approval.receipt,
+        brief: next.brief,
+      })
+    ).valid,
+  ).toBe(true);
+  expect((await call("demo-update", { token })).status).toBe(400);
+  await call("demo-change", { token });
+  const twice = await call("demo-change", { token });
+  expect(twice.changes).toHaveLength(1);
+  // Nobody can register or sign in as the demo's owner.
+  expect(
+    (await call("register", { name: "demo freelancer", password })).status,
+  ).toBe(400);
+});
+it("shows a business name, and when the client first opened the link", async () => {
+  const a = await join("kavya");
+  const { token } = await call(
+    "share-create",
+    { title: "Logo", brief: "A logo", questions: [], by: "Kavya Designs" },
+    a.cookie,
+  );
+  expect(await call("share-read", { token })).toMatchObject({
+    owner: "Kavya Designs",
+    opened: null,
+  });
+  const seen = await call("share-read", { token, client: true });
+  expect(seen.opened).toBeGreaterThan(0);
+  expect((await call("share-read", { token, client: true })).opened).toBe(
+    seen.opened,
+  );
+  // The demo routes never touch a real client link.
+  for (const route of ["demo-update", "demo-change"])
+    expect((await call(route, { token })).status).toBe(404);
 });

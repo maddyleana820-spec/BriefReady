@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState } from "react";
 import { Mic, Square } from "lucide-react";
+export const canSpeak = () => !!Engine;
 const Engine: any =
   typeof window === "undefined"
     ? undefined
     : (window as any).SpeechRecognition ||
       (window as any).webkitSpeechRecognition;
-const languages = [
+export const languages = [
   ["en-IN", "English"],
   ["hi-IN", "हिन्दी"],
 ] as const;
@@ -22,10 +23,13 @@ export function Voice({
   value,
   onText,
   compact,
+  tongue,
 }: {
   value: string;
   onText: (v: string) => void;
   compact?: boolean;
+  /** Set when the page has one language choice for every question. */
+  tongue?: string;
 }) {
   const [on, set] = useState(false),
     [heard, hear] = useState(""),
@@ -50,7 +54,7 @@ export function Voice({
   function listen() {
     const r = new Engine();
     engine.current = r;
-    r.lang = language;
+    r.lang = tongue || language;
     r.interimResults = true;
     r.onresult = (e: any) => {
       let soft = "";
@@ -114,18 +118,20 @@ export function Voice({
         {on ? <Square /> : <Mic />}
         {!compact && (on ? "Stop" : "Speak")}
       </button>
-      <select
-        aria-label="Spoken language"
-        value={language}
-        disabled={on}
-        onChange={(e) => choose(e.target.value)}
-      >
-        {languages.map(([code, name]) => (
-          <option key={code} value={code}>
-            {name}
-          </option>
-        ))}
-      </select>
+      {!tongue && (
+        <select
+          aria-label="Spoken language"
+          value={language}
+          disabled={on}
+          onChange={(e) => choose(e.target.value)}
+        >
+          {languages.map(([code, name]) => (
+            <option key={code} value={code}>
+              {name}
+            </option>
+          ))}
+        </select>
+      )}
       <span role="status">
         {on
           ? heard || "Listening…"

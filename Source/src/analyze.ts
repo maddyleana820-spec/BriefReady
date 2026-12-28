@@ -1,5 +1,7 @@
 export const statuses = ["Confirmed", "Unclear", "Missing"] as const;
 export type Status = (typeof statuses)[number];
+/** The word on screen. The rules cannot know a detail is missing, only that they did not find it. */
+export const shown = (s: string) => (s === "Missing" ? "Not found" : s);
 export type Finding = {
   label: string;
   key?: string;
@@ -7,6 +9,8 @@ export type Finding = {
   question: string;
   priority: number;
   resolved?: boolean;
+  /** Marked "Not wanted" by the freelancer. Kept, but out of the work. */
+  out?: boolean;
   /** Suggested by AI, not found by the rules. */
   added?: boolean;
   a: number;
@@ -29,7 +33,7 @@ export const samples = {
 const num = String.raw`\d+(?:,\d+)*(?:\.\d+)?`;
 const span =
   num + String.raw`(?:\s*(?:-|–|to|se)\s*(?:[$€£₹]\s*|Rs\.?\s*)?${num})?`;
-const unit = String.raw`\s*(?:k|lakhs?|lacs?|crores?|cr|hazaa?r|hajaa?r|thousand|million)\b`;
+const unit = String.raw`\s*(?:(?:k|l|lakhs?|lacs?|crores?|cr|hazaa?r|hajaa?r|thousand|million)\b|(?:हजार|हज़ार|हज़ार|लाख|करोड़|करोड़)(?![\u0900-\u097F]))`;
 const money = String.raw`\s*(?:dollars?|rupees|rupaye|rs|usd|inr|euros?|bucks)\b`;
 const people = String.raw`(?!\d|[,.]\d|\s*(?:\+\s*)?(?:users|customers|members|visitors|followers|products|items|students|people|orders|downloads|views|words|photos|images|sq|days?|weeks?|months?|years?|pages?|din|hafte|mahine|%)\b)`;
 const lead = String.raw`(?:(?:budget(?:\s+(?:is|of|hai|ka))?:?|under|up to|upto|max(?:imum)?|below|around|about|approx(?:imately)?\.?|roughly|within)\s*)`;
@@ -44,6 +48,9 @@ const scale: Record<string, number> = {
   l: 1e5,
   c: 1e7,
   m: 1e6,
+  ह: 1e3,
+  ल: 1e5,
+  क: 1e7,
 };
 /** Numeric form of a quoted amount, so "2 lakh" equals "₹200,000". */
 export function amount(quote: string): number[] {
@@ -51,12 +58,12 @@ export function amount(quote: string): number[] {
     Number(m[0].replace(/,/g, "")),
   );
   const suffix = quote.match(
-    /\d\s*(k|lakhs?|lacs?|crores?|cr|hazaa?r|hajaa?r|thousand|million)\b/i,
+    /\d\s*(k\b|l\b|lakhs?\b|lacs?\b|crores?\b|cr\b|hazaa?r\b|hajaa?r\b|thousand\b|million\b|हजार|हज़ार|हज़ार|लाख|करोड़|करोड़)/i,
   )?.[1][0];
   return values.map((n) => n * (suffix ? scale[suffix.toLowerCase()] : 1));
 }
 
-export function analyze(raw: string) {
+function match(raw: string) {
   const rows: Finding[] = [];
   function add(label: string, re: RegExp, q = "", priority = 1, key = label) {
     for (const m of raw.matchAll(re)) {
@@ -73,17 +80,22 @@ export function analyze(raw: string) {
       const quote = raw.slice(a, b);
       const prior = raw
         .slice(Math.max(0, a - 100), a)
-        .split(/[.!?;\n]|\b(?:but|instead)\b/i)
+        .split(/[.!?;\n]|\b(?:but|instead|then)\b/i)
         .pop()!
         .replace(/\bno (?:rush|hurry|problem|worries|issues?)\b/gi, "");
       const after = raw.slice(b, b + 45);
       const doubt =
-        /\b(?:considering|perhaps|not sure|undecided|potential|possible|remove|drop|skip|cancel|maybe|might|possibly|optional|no|not|never|exclude|without|don.t|won.t|could consider|or|unsure|avoid|existing|current|previous|old|former|later|if possible|used to have|(?:site|app|store|version|website) had|shayad)\b/i.test(
+        /\b(?:considering|perhaps|not sure|undecided|potential|possible|remove|drop|skip|cancel|maybe|might|possibly|optional|no|not|never|exclude|without|don.t|won.t|could consider|or|unsure|avoid|existing|current|previous|old|former|later|if possible|used to have|(?:site|app|store|version|website) had|shayad|(?:was|were) thinking|thought (?:of|about)|initially|originally)\b/i.test(
           prior,
         ) ||
-        /^\s*(?:or\b|is excluded|is unnecessary|is optional|isn.t|is not|later\b|\?|(?:feature |wala |wali )?(?:nahi|nahin|nhi|mat|hata do|hatao)\b)/i.test(
+        /^\s*(?:or\b|is excluded|is unnecessary|is optional|isn.t|is not|later\b|(?:feature |wala |wali )?(?:nahi|nahin|nhi|mat|hata do|hatao)\b)/i.test(
           after,
-        );
+        ) ||
+        // "An app?" is a doubt. "Can you make an app?" is a request.
+        (/^\s*\?/.test(after) &&
+          !/\b(?:can|could|would|will) (?:you|u|we|i) (?:please |pls )?(?:make|build|design|create|develop|do|get|have|add|send|give)\b/i.test(
+            prior,
+          ));
       const question =
         q ||
         (doubt
@@ -117,7 +129,7 @@ export function analyze(raw: string) {
   );
   add(
     "Deliverable",
-    /\b(?:(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|single|multi)[ -]pages? )?(?:(?:bakery|business|portfolio|e-?commerce|restaurant|company|online|personal|marketing|responsive|mobile|web|shopify|wordpress) )?(?:web ?site|site|landing page|portfolio|store|shop|application|app|dashboard|brochure|flyer|pitch deck|presentation|brand identity|logo|poster|newsletter|web portal|blog|redesign|business cards?|brand kit|resume|web apps?|mobile apps?|wireframes?|prototype|video|report|social media posts?)s?\b(?: for (?:our|my|the) (?:bakery|shop|business|company|restaurant|studio|school|startup|brand))?/gi,
+    /\b(?:(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|single|multi)[ -]pages? )?(?:(?:bakery|business|portfolio|e-?commerce|restaurant|company|online|personal|marketing|responsive|mobile|web|shopify|wordpress) )?(?:web ?site|site|landing page|portfolio|store|shop|application|app|dashboard|brochure|flyer|pitch deck|presentation|brand identity|logo|poster|newsletter|web portal|(?<!customer )portal|blog|redesign|business cards?|brand kit|resume|web apps?|mobile apps?|wireframes?|prototype|video|report|social media posts?)s?\b(?: for (?:our|my|the) (?:bakery|shop|business|company|restaurant|studio|school|startup|brand))?/gi,
   );
   add(
     "Page scope",
@@ -133,7 +145,7 @@ export function analyze(raw: string) {
   );
   add(
     "Feature",
-    /\b(?:loyalty program|customer portal|chat support|wishlist|blog section|membership|multi.language|product filters?|newsletter signup|contact form|contact us form|appointment scheduler|product listings?|reservations?|online orders?|live chat|file uploads?|shopping basket|user accounts?|database|product search|push notifications?|API integration|email alerts?|menu|mobile[- ]friendly|responsive(?: design)?|sign[- ]?up(?: form)?|log[- ]?in|registration|authentication|(?:online )?(?:booking|ordering|payments?)(?: system| gateway)?|shopping cart|cart|checkout|search(?: bar)?|filtering|reviews|maps?|chatbot|whatsapp|analytics|seo|cms|admin panel|social links|dark mode|product catalog(?:ue)?|testimonials|image slider|integration|newsletter form|form|stripe|paypal|razorpay|phonepe|paytm|g ?pay|upi|cod|cash on delivery|net ?banking|order tracking|invoic(?:e|es|ing)|notifications?|reminders?|calendar)\b/gi,
+    /\b(?:loyalty program|customer portal|chat support|wishlist|blog section|membership|multi.language|product filters?|newsletter signup|contact form|contact us form|appointment scheduler|product listings?|reservations?|online orders?|live chat|file uploads?|shopping basket|user accounts?|database|product search|push notifications?|API integration|email alerts?|menu|mobile[- ]friendly|responsive(?: design)?|sign[- ]?up(?: form)?|log[- ]?in|registration|authentication|(?:online )?(?:booking|ordering|payments?)(?: system| gateway)?|shopping cart|cart|checkout|search(?: bar)?|filtering|reviews|maps?|chatbot|whatsapp|analytics|seo|cms|admin panel|social links|dark mode|product catalog(?:ue)?|testimonials|image slider|integration|newsletter form|form|stripe|paypal|razorpay|phonepe|paytm|g ?pay|upi|cod|cash on delivery|net ?banking|order tracking|track(?:ing)? (?:their |my |the )?orders?|invoic(?:e|es|ing)|notifications?|reminders?|calendar)\b/gi,
   );
   // What end users do, stopping before a date, price or new clause.
   add(
@@ -170,7 +182,7 @@ export function analyze(raw: string) {
   );
   add(
     "Target date",
-    /\b(?:by |before |this )?(?:next (?:month|week|year|weekend)|(?:our )?demo day|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|soon|asap|quickly|urgent(?:ly)?|as soon as possible|end of (?:the )?(?:month|week)|right away|jaldi|jaldi se jaldi|kal tak|agle (?:hafte|mahine|saal)|is (?:hafte|mahine))\b/gi,
+    /\b(?:by |before |this |in |until )?(?:the )?(?:(?:end|start|middle|beginning) of (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|(?:january|february|march|april|june|july|august|september|october|november|december)|(?:diwali|deepavali|holi|pongal|eid|christmas|navratri|durga puja|onam|new year|raksha bandhan|ganesh chaturthi|dussehra|valentine.?s day)(?: se pehle)?|weekend|q[1-4]|(?:our |the )?(?:wedding|opening|launch event|festival)|next (?:month|week|year|weekend)|(?:our )?demo day|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|soon|asap|quickly|urgent(?:ly)?|as soon as possible|end of (?:the )?(?:month|week)|right away|jaldi|jaldi se jaldi|kal tak|agle (?:hafte|mahine|saal)|is (?:hafte|mahine))\b/gi,
     "What exact date do you want to go live?",
   );
   add(
@@ -229,7 +241,7 @@ export function analyze(raw: string) {
     "Deliverable",
     "Platform",
   ]) {
-    const matches = rows.filter((r) => r.key === k);
+    const matches = rows.filter((r) => r.key === k && !aside(raw, r, rows));
     for (const r of matches) {
       const competing = ["Timeline", "Budget"].includes(k)
         ? new Set(
@@ -359,4 +371,115 @@ export function analyze(raw: string) {
       ["Confirmed", "Unclear", "Missing"].indexOf(x.status) -
         ["Confirmed", "Unclear", "Missing"].indexOf(y.status) || x.a - y.a,
   );
+}
+
+/** The part of the sentence around a quote. */
+function clause(raw: string, r: { a: number; b: number }) {
+  const cut =
+    /[.!?\n;।]|,(?=\s*(?:so|but|and|we|i|now|please|ab|need|want|ignore|only|website|ek)\b)|\b(?:but|so|lekin|par)\b/gi;
+  let s = 0;
+  for (const m of raw.slice(0, r.a).matchAll(cut)) s = m.index + m[0].length;
+  const x = raw.slice(r.b).search(new RegExp(cut.source, "i")),
+    e = x < 0 ? raw.length : r.b + x;
+  return {
+    pre: raw.slice(s, r.a),
+    post: raw.slice(r.b, e),
+    cl: raw.slice(s, e),
+  };
+}
+/** Dates that say when the work is due, not just when something happens. */
+const due = (raw: string, r: Finding) =>
+  /^(?:by|before|within|until|due)\b/i.test(r.quote) ||
+  /\b(?:deadline|launch|live|ready|need|needed|due|deliver(?:y|ed)?|finish|tak|se pehle)\b/i.test(
+    clause(raw, r).cl,
+  );
+/** An old price, or an event date beside a real deadline. It is not a rival answer. */
+function aside(raw: string, r: Finding, rows: Finding[]) {
+  if (r.key === "Budget")
+    return PAST.test(clause(raw, r).cl.replace(r.quote, ""));
+  return (
+    r.key === "Timeline" &&
+    !due(raw, r) &&
+    rows.some((x) => x !== r && x.key === "Timeline" && due(raw, x))
+  );
+}
+const ASK =
+  /\b(?:need|needs|needed|want|wants|wanted|looking for|send (?:me|us)|give (?:me|us)|make (?:me|us)|require|requires|build|make|create|design|develop|redesign|get us|get me|would like|like to have|please|pls|can you|could you|should|must|add|include|after an?|chahiye|chaiye|chahie|banana|banani|banao|banwana|banwani|bana (?:do|dena|dijiye)|karwana|karwani)\b|चाहिए|बना|बनवा/i;
+const CUE = {
+  Budget:
+    /\b(?:budget|pay|spend|afford|up ?to|max|maximum|within|under|price|tak|total)\b|बजट/i,
+  Timeline:
+    /\b(?:by|before|within|in|deadline|launch(?!ed)|live|ready|need|needed|due|deliver(?:y|ed)?|tak|se pehle|until)\b/i,
+} as any;
+const PAST =
+  /\b(?:opened|closed|started|founded|launched|born|birthday|was|were|had|since|exams?|reopens?|married|already|spent|paid|raised|earn|made last|sold|quoted|charged|took|rent|salary|turnover|revenue|worth|per year|a month|ago|cost (?:us|me)|last (?:year|month|time))\b/i;
+const OTHER =
+  /\b(?:(?:[Mm]y|[Oo]ur|[Hh]is|[Hh]er|[Tt]heir|[Aa]|[Tt]he) (?:\w+ )?(?:boss|mom|mum|dad|father|mother|brother|sister|friend|wife|husband|partner|trainer|nephew|cousin|manager|neighbou?r|uncle|aunt)|competitors?|someone|[A-Z][a-z]+ (?:ji )?(?:ka|ki|ke)(?! liye)|[A-Z][a-z]+'s|client of mine)\b/;
+export function analyze(raw: string): Finding[] {
+  const rows = match(raw).map((r: any) => ({ ...r }));
+  const asks = ASK.test(raw);
+  for (const r of rows) {
+    if (
+      r.status !== "Confirmed" ||
+      r.a < 0 ||
+      !["Deliverable", "Feature", "Budget", "Timeline", "Platform"].includes(
+        r.label,
+      )
+    )
+      continue;
+    const { pre, post, cl } = clause(raw, r);
+    const extra = (pre + post).trim().split(/\s+/).filter(Boolean).length;
+    let ok = true;
+    if (r.label === "Platform")
+      ok =
+        !asks ||
+        ASK.test(cl) ||
+        extra <= 2 ||
+        /\b(?:support|works? on|runs? on|compatible|using|publish(?:ed)?)\b/i.test(
+          cl,
+        );
+    else if (r.label === "Deliverable" || r.label === "Feature") {
+      ok =
+        !asks ||
+        ASK.test(cl) ||
+        (extra <= 2 && !/\b(?:is|are|hai|was)\b/i.test(post));
+      if (
+        OTHER.test(pre) &&
+        !/\b(?:and|&) (?:i|we)\b/i.test(pre) &&
+        !/\b(?:boss|manager)\b[^,]*\b(?:wants|needs)\b/i.test(pre)
+      )
+        ok = false;
+      if (
+        /\b(?:anything but|except|leave out|ignore|not interested in)\b/i.test(
+          pre,
+        )
+      )
+        ok = false;
+      if (
+        r.label === "Deliverable" &&
+        ((/(?<!\b(?:looking|searching|asking) )\bfor (?:my|our|the|a|an|his|her|their) (?:[\w-]+ ){0,3}$/i.test(
+          pre,
+        ) &&
+          ASK.test(pre)) ||
+          (/\b(?:meri|mere|hamari|hamare|apni|apne) (?:\w+ ){0,2}$/i.test(
+            pre,
+          ) &&
+            /^ (?:\w+ )?ke liye/i.test(post)) ||
+          /^ (?:launch party|company|agency|studio)\b/i.test(post) ||
+          /\b(?:last|old|previous|for my last|last (?:year|month)['’]s) $/i.test(
+            pre,
+          ))
+      )
+        ok = false;
+    } else
+      ok =
+        !PAST.test(cl.replace(r.quote, "")) &&
+        !aside(raw, r, rows) &&
+        (CUE[r.label].test(cl) || ASK.test(cl) || extra <= 2);
+    if (!ok) {
+      r.status = "Unclear";
+      r.question = "Is “" + r.quote + "” part of this project?";
+    }
+  }
+  return rows;
 }

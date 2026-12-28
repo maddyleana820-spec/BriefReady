@@ -35,6 +35,7 @@ import { Backup } from "./Share";
 import { ClientLink, ReceiptCheck } from "./Client";
 import { QuoteTool } from "./QuoteTool";
 import { Timeline } from "./Timeline";
+import { Payments } from "./Money";
 import { agreed, paper, priced, rupees, totals } from "./quote";
 import type { Room } from "./room";
 export const tools = [
@@ -668,6 +669,7 @@ export function ToolBody({
         {p.approval.receipt && (
           <ReceiptCheck receipt={p.approval.receipt} brief={paper(p)} />
         )}
+        <Payments p={p} keep={keep} />
         <p>
           {p.approval.receipt
             ? "The client approved this exact wording through your private link. The receipt proves the wording and time, not the person’s legal identity."

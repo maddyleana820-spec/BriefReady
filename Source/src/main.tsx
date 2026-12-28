@@ -5,6 +5,8 @@ import {
   revise,
   review,
   report,
+  nameOf,
+  wanted,
   type Preset,
   type Book,
   type Project,
@@ -26,20 +28,23 @@ import {
   type Session,
 } from "./Account";
 import { ClientPage, clientToken } from "./Client";
-import { merge } from "./transfer";
+import { merge, parseChat, senders } from "./transfer";
 import { Intro, canPlayIntro } from "./Intro";
+import { Mouse } from "./Mouse";
+import { Watermark } from "./Watermark";
+import { Demo } from "./TryIt";
+import { Accuracy } from "./Accuracy";
 import { Cursor } from "./Cursor";
 import { FoldMark, TabRule } from "./Desk";
 import { Chat } from "./Chat";
 import { Voice } from "./Voice";
 import { addFinding } from "./helper";
-import { extraTotal, rupees } from "./quote";
+import { extraTotal, priced, rupees, stages } from "./quote";
 import { here, useRoom, withLive } from "./room";
 import { Connect, ConnectButton } from "./Connect";
 import { MotionChoice, Stationery } from "./Stationery";
 import { Home } from "./Home";
 import { Menu } from "./Menu";
-import { Reveal } from "./Reveal";
 import { Theme } from "./Theme";
 import { Share, ChatImport, Backup } from "./Share";
 import licenses from "../THIRD-PARTY.txt?raw";
@@ -61,6 +66,7 @@ import {
   Layers,
   Link2,
   LockKeyhole,
+  Ban,
   Eye,
   EyeOff,
   Reply,
@@ -75,7 +81,7 @@ import {
   X,
   ListFilter,
 } from "lucide-react";
-import { samples, statuses } from "./analyze";
+import { samples, shown, statuses } from "./analyze";
 import {
   build,
   format,
@@ -101,10 +107,16 @@ const badges = {
 const storage = "briefready.workspace.2";
 const blank = () => build([]);
 function restore(): Review {
+  let saved: string | null = null;
   try {
-    const saved = localStorage.getItem(storage);
+    saved = localStorage.getItem(storage);
     if (saved) return JSON.parse(saved);
-  } catch {}
+  } catch {
+    // Keep unreadable work instead of saving over it.
+    try {
+      if (saved) localStorage.setItem(storage + ".damaged", saved);
+    } catch {}
+  }
   return build([Object.values(samples)[0]]);
 }
 function App({ session }: { session: Session }) {
@@ -118,9 +130,12 @@ function App({ session }: { session: Session }) {
     const last = [...projects].sort((a, b) => b.time - a.time)[0];
     return { active: last?.id || "", projects };
   });
+  const taken = useRef("");
   const [previous, undo] = useState<Project | null>(null);
   const [preset, choose] = useState<Preset>("General");
   const [title, rename] = useState("");
+  // A pasted chat the user chose to keep whole, names and all.
+  const [whole, setWhole] = useState("");
   const p = book.projects.find((x) => x.id === book.active) || create(blank());
   const s = p.review;
   const payload = { messages: s.messages, library: book };
@@ -191,8 +206,24 @@ function App({ session }: { session: Session }) {
   const active = s.rows.filter((r) => !r.resolved),
     open = active.filter((r) => r.status !== "Confirmed");
   const total = active.length;
+  const unwanted = s.rows
+    .map((r, i) => ({ quote: r.quote, i, out: r.out }))
+    .filter(
+      (r, n, all) =>
+        r.out &&
+        all.findIndex(
+          (x) => x.out && x.quote.toLowerCase() === r.quote.toLowerCase(),
+        ) === n,
+    );
+  // After approval, the advance comes before the work.
+  const [advance] = p.approval && priced(p.quote) ? stages(p.quote) : [];
+  const owed =
+    advance?.name === "To start" &&
+    !p.paid?.some((x) => x.name === advance.name)
+      ? advance.amount
+      : 0;
   const alerts = report(p);
-  const project = s.title || sample || "Untitled project";
+  const project = nameOf(s);
   const selectedQuestions = s.questions.filter(
     (q) => q.checked && q.text.trim(),
   ).length;
@@ -322,12 +353,33 @@ function App({ session }: { session: Session }) {
       return () => clearTimeout(id);
     }
     try {
-      localStorage.setItem(storage, JSON.stringify(payload));
+      // Another tab's save is taken over as it is, so it is not written back.
+      if (JSON.stringify(book.projects) !== taken.current)
+        localStorage.setItem(storage, JSON.stringify(payload));
       saved(true);
     } catch {
       saved(false);
     }
   }, [book]);
+  // Two tabs share one saved library: take over what the other tab saves.
+  useEffect(() => {
+    if (session.name) return;
+    const follow = (e: StorageEvent) => {
+      if (e.key !== storage || !e.newValue) return;
+      try {
+        const { projects } = migrate(JSON.parse(e.newValue));
+        taken.current = JSON.stringify(projects);
+        store((b) => ({
+          active: projects.some((x) => x.id === b.active)
+            ? b.active
+            : projects[0]?.id || "",
+          projects,
+        }));
+      } catch {}
+    };
+    addEventListener("storage", follow);
+    return () => removeEventListener("storage", follow);
+  }, []);
   useEffect(() => {
     if (location.hash === "#connect") {
       history.replaceState(null, "", location.pathname);
@@ -403,9 +455,38 @@ function App({ session }: { session: Session }) {
             next.rows.filter((r) => !r.resolved && r.status !== "Confirmed")
               .length +
             " open points"
-        : "Review ready",
+        : (["Confirmed", "Unclear", "Missing"] as const)
+            .map(
+              (k) =>
+                next.rows.filter((r) => !r.resolved && r.status === k).length +
+                " " +
+                shown(k).toLowerCase(),
+            )
+            .join(", "),
     );
   }
+  const mixed = senders(parseChat(text)).length > 1 && whole !== text;
+  /** Change what counts as work, after a warning when edits would be lost. */
+  function settle(next: Review, done: string) {
+    if (
+      s.dirty &&
+      !confirm(
+        "Rebuild the outputs and replace manual edits? You can undo this change.",
+      )
+    )
+      return false;
+    load(next);
+    toast(done);
+    return true;
+  }
+  const mark = (
+    test: (i: number) => boolean,
+    status: "Confirmed" | "Unclear",
+  ) =>
+    build(
+      s.messages,
+      s.rows.map((x, j) => (test(j) ? { ...x, status } : x)),
+    );
   function start(title: string, v = "") {
     if (title === "New review") {
       choose("General");
@@ -654,7 +735,7 @@ function App({ session }: { session: Session }) {
             >
               <Icon />
               <span key={count}>{count}</span>
-              <b>{k}</b>
+              <b>{shown(k)}</b>
               <i aria-hidden="true">
                 <i
                   style={{
@@ -674,7 +755,7 @@ function App({ session }: { session: Session }) {
       )}
       <div className="row my-5">
         <h3>
-          {filter === "All" ? "All findings" : filter + " findings"}{" "}
+          {filter === "All" ? "All findings" : shown(filter) + " findings"}{" "}
           <small>
             {filter === "All"
               ? total
@@ -690,7 +771,7 @@ function App({ session }: { session: Session }) {
           >
             {["All", ...statuses].map((k) => (
               <option key={k} value={k}>
-                {k === "All" ? "All statuses" : k}
+                {k === "All" ? "All statuses" : shown(k)}
               </option>
             ))}
           </select>
@@ -729,7 +810,7 @@ function App({ session }: { session: Session }) {
                     {r.quote ? "“" + r.quote + "”" : r.question}
                   </span>
                 </span>
-                <b className="tag">{r.status}</b>
+                <b className="tag">{shown(r.status)}</b>
                 <ChevronRight className="chev" />
               </button>
               {selected === i && (
@@ -746,35 +827,31 @@ function App({ session }: { session: Session }) {
                         Locate quote
                       </button>
                       <button
-                        onClick={() => {
-                          if (
-                            s.dirty &&
-                            !confirm(
-                              "Rebuild the outputs and replace manual edits? You can undo this change.",
-                            )
-                          )
-                            return;
-                          load(
-                            build(
-                              s.messages,
-                              s.rows.map((x, j) =>
-                                j === i
-                                  ? {
-                                      ...x,
-                                      status:
-                                        x.status === "Confirmed"
-                                          ? "Unclear"
-                                          : "Confirmed",
-                                    }
-                                  : x,
-                              ),
+                        onClick={() =>
+                          settle(
+                            mark(
+                              (j) => j === i,
+                              r.status === "Confirmed"
+                                ? "Unclear"
+                                : "Confirmed",
                             ),
-                          );
-                          toast("Status updated");
-                        }}
+                            "Status updated",
+                          )
+                        }
                       >
                         Mark{" "}
                         {r.status === "Confirmed" ? "unclear" : "confirmed"}
+                      </button>
+                      <button
+                        onClick={() =>
+                          settle(
+                            wanted(s, i, false),
+                            "Left out of the work and the questions",
+                          )
+                        }
+                      >
+                        <Ban />
+                        Not wanted
                       </button>
                     </div>
                   ) : (
@@ -792,15 +869,39 @@ function App({ session }: { session: Session }) {
           );
         })}
         {!active.some((r) => r.status === filter) && filter !== "All" && (
-          <p className="hint">No {filter.toLowerCase()} findings.</p>
+          <p className="hint">No {shown(filter).toLowerCase()} findings.</p>
         )}
       </div>
+      {unwanted.length > 0 && (
+        <section className="unwanted">
+          <h3>
+            Not wanted <small>{unwanted.length}</small>
+          </h3>
+          <p className="hint">
+            Kept out of the work and the questions. The brief lists these as not
+            included.
+          </p>
+          {unwanted.map(({ quote, i }) => (
+            <div className="row" key={i}>
+              <span>“{quote}”</span>
+              <button
+                className="btn"
+                aria-label={"Put back “" + quote + "”"}
+                onClick={() => settle(wanted(s, i, true), "Put back")}
+              >
+                <Undo2 /> Put back
+              </button>
+            </div>
+          ))}
+        </section>
+      )}
     </>
   );
   const limit = action === "Add client reply" ? 15000 - raw.length - 2 : 15000;
   return (
     <>
       <Cursor />
+      <Mouse />
       {opening && <Intro done={finishIntro} />}
       <div className="room" aria-hidden="true" />
       <div className="screen">
@@ -919,10 +1020,7 @@ function App({ session }: { session: Session }) {
           ) : (
             <main>
               <section className="hero">
-                <Reveal text={raw} />
-                <div className="watermark" aria-hidden="true">
-                  BRIEFREADY
-                </div>
+                <Watermark word="BRIEFREADY" />
                 <div className="wrap hero-grid">
                   <div className="hero-copy">
                     <div className="eyebrow">
@@ -954,10 +1052,37 @@ function App({ session }: { session: Session }) {
                         Your client is answering now
                       </p>
                     )}
+                    {owed > 0 && (
+                      <button
+                        className="owed"
+                        onClick={() => start("Client approval")}
+                      >
+                        Approved. Wait for the {rupees(owed)} advance before you
+                        start work.
+                      </button>
+                    )}
+                    {!!raw && (
+                      <div className="tallies">
+                        {statuses.map((k) => (
+                          <button
+                            key={k}
+                            className={k}
+                            onClick={() => {
+                              switchTab(tabs[0]);
+                              select(k);
+                              showReview();
+                            }}
+                          >
+                            <b>{active.filter((r) => r.status === k).length}</b>
+                            {shown(k).toLowerCase()}
+                          </button>
+                        ))}
+                      </div>
+                    )}
                     <p className="stage-key">
                       {raw
-                        ? "Solid files are confirmed. Crooked ones are unclear. Outlines are missing. Select a file to open it, or drag to turn the stack."
-                        : "Paste a client’s message. Each detail becomes a file, so you can see what is still missing."}
+                        ? "Solid files are confirmed, crooked ones are unclear and outlines were not found. Select a file to open it."
+                        : "Paste a client’s message. Each detail becomes a file, so you can see what still needs an answer."}
                     </p>
                     <div className="hero-actions">
                       {!!raw && (
@@ -965,13 +1090,19 @@ function App({ session }: { session: Session }) {
                           className="pill dark-pill"
                           onClick={() => {
                             switchTab(tabs[0]);
-                            select(open.length ? "Missing" : "All");
+                            select(
+                              open.some((r) => r.status === "Missing")
+                                ? "Missing"
+                                : open.length
+                                  ? "Unclear"
+                                  : "All",
+                            );
                             pick(-1);
                             showReview();
                           }}
                         >
                           {open.length
-                            ? "See what’s missing"
+                            ? "See what to ask"
                             : "Check the findings"}
                           <i>
                             <ArrowRight />
@@ -1263,11 +1394,14 @@ function App({ session }: { session: Session }) {
                   </p>
                 </div>
               </div>
-              <div className="foot-end">BriefReady, by Tech Solverzz</div>
+              <div className="foot-end">
+                BriefReady, by Tech Solverzz
+                <button onClick={() => start("How accurate it is")}>
+                  How accurate it is
+                </button>
+              </div>
             </div>
-            <div className="watermark" aria-hidden="true">
-              BRIEFREADY
-            </div>
+            <Watermark word="BRIEFREADY" />
           </footer>
         </div>
       </div>
@@ -1302,6 +1436,8 @@ function App({ session }: { session: Session }) {
             room={room}
             problem={problem}
           />
+        ) : action === "How accurate it is" ? (
+          <Accuracy />
         ) : action === "Connect AI" ? (
           <Connect p={p} say={toast} />
         ) : action === "Rename project" ? (
@@ -1387,6 +1523,13 @@ function App({ session }: { session: Session }) {
               goes to Claude only if you turn on Claude AI in Ask. Clear data on
               shared devices.
             </p>
+            <p>
+              Found something the client does not want? Open it and choose Not
+              wanted. It leaves the work and the questions.
+            </p>
+            <button className="btn" onClick={() => start("How accurate it is")}>
+              See how accurate it is
+            </button>
             <MotionChoice />
             <button
               className="btn replay-intro"
@@ -1446,7 +1589,12 @@ function App({ session }: { session: Session }) {
                 <Presets value={preset} onSelect={choose} />
               </div>
             )}
-            <ChatImport onText={write} />
+            <ChatImport
+              text={text}
+              onText={write}
+              kept={whole}
+              keep={setWhole}
+            />
             <Voice value={text} onText={write} />
             <textarea
               key={action}
@@ -1463,7 +1611,8 @@ function App({ session }: { session: Session }) {
               </small>
               <button
                 className="btn blue"
-                disabled={!text.trim() || text.length > limit}
+                disabled={!text.trim() || text.length > limit || mixed}
+                title={mixed ? "Choose which person is the client" : undefined}
                 onClick={submit}
               >
                 <ScanText />
@@ -1478,6 +1627,16 @@ function App({ session }: { session: Session }) {
       <Chat
         p={p}
         say={toast}
+        doubt={(quote) =>
+          settle(
+            mark(
+              (j) =>
+                s.rows[j].status === "Confirmed" && s.rows[j].quote === quote,
+              "Unclear",
+            ),
+            "Marked unclear",
+          )
+        }
         add={(hint) => {
           if (
             s.dirty &&
@@ -1509,11 +1668,17 @@ function App({ session }: { session: Session }) {
   );
 }
 const root = createRoot(document.getElementById("root")!);
+const trying = location.hash === "#demo";
 addEventListener("hashchange", () => {
-  if (location.hash.startsWith("#client=")) location.reload();
+  if (
+    location.hash.startsWith("#client=") ||
+    trying !== (location.hash === "#demo")
+  )
+    location.reload();
 });
 const link = clientToken();
 if (link) root.render(<ClientPage token={link} />);
+else if (trying) root.render(<Demo />);
 else
   current()
     .then((session) => root.render(<App session={session} />))

@@ -1,6 +1,6 @@
 // The built-in assistant: answers questions about one project from the same
 // rules as the review. It needs no network and quotes the client's own words.
-import type { Finding } from "./analyze.js";
+import { shown, type Finding } from "./analyze.js";
 import { build } from "./model.js";
 import { nameOf, report, score, type Project } from "./projects.js";
 import { agreed, budget, priced, rupees, totals, work } from "./quote.js";
@@ -11,7 +11,14 @@ export type Hint = {
   clear: boolean;
   question: string;
 };
-export type Reply = { answer: string; quotes: string[]; hints?: Hint[] };
+export type Doubt = { quote: string; reason: string };
+export type Reply = {
+  answer: string;
+  quotes: string[];
+  hints?: Hint[];
+  /** Confirmed items the AI thinks the client did not ask for. */
+  doubts?: Doubt[];
+};
 const filler =
   /^(?:\s+|(?:i|we|you|also|please|want|need|would|like|to|have|a|an|the|and|bhai|mujhe|hume|humein)\b)*/i;
 const live = (p: Project) => p.review.rows.filter((r) => !r.resolved);
@@ -21,7 +28,8 @@ const small =
 /** Parts of the client's text that no finding covers. */
 export function uncovered(p: Project): Hint[] {
   const raw = p.review.messages.join("\n\n");
-  const rows = live(p).filter((r) => r.a >= 0);
+  // "Not wanted" words were dealt with, so they are not missed ones.
+  const rows = p.review.rows.filter((r) => r.a >= 0 && (!r.resolved || r.out));
   const out: Hint[] = [];
   for (const m of raw.matchAll(/[^.!?;,\n।]+/g)) {
     let at = m.index;
@@ -92,7 +100,7 @@ export function facts(p: Project) {
     "Findings:",
     ...live(p).map(
       (r) =>
-        `- ${r.status}: ${r.label}${r.quote ? " “" + r.quote + "”" : ""}${r.status === "Confirmed" ? "" : ". Ask: " + r.question}`,
+        `- ${shown(r.status)}: ${r.label}${r.quote ? " “" + r.quote + "”" : ""}${r.status === "Confirmed" ? "" : ". Ask: " + r.question}`,
     ),
     info.sources.length ? "Work added after the baseline:" : "",
     ...info.sources.map((x) => "- " + x.quote),

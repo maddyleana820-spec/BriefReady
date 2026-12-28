@@ -49,17 +49,38 @@ const env = {
                   question: "",
                 },
               ],
+              doubts: [{ quote: "Budget 40k", reason: "Test doubt." }],
             }
-          : { answer: "Test reply.", quotes: ["Budget 40k", "made up"] }
+          : system.includes("screenshot of a chat")
+            ? {
+                messages: [
+                  { side: "left", text: "Need a logo, budget 8k" },
+                  { side: "right", text: "Sure, by when?" },
+                  { side: "left", text: "By 5 March" },
+                ],
+              }
+            : { answer: "Test reply.", quotes: ["Budget 40k", "made up"] }
     : claude(process.env),
   query: async (t, v = []) => (await db.query(t, v)).rows,
 };
 const { value: csp } = JSON.parse(
   readFileSync(new URL("../vercel.json", import.meta.url)),
 ).headers[0].headers[0];
+const files = {
+  "/preview.png": "image/png",
+  "/robots.txt": "text/plain; charset=utf-8",
+  "/llms.txt": "text/plain; charset=utf-8",
+  "/sitemap.xml": "application/xml",
+};
 http
   .createServer(async (req, res) => {
     res.setHeader("Content-Security-Policy", csp);
+    const type = files[req.url];
+    if (type) {
+      res.setHeader("Content-Type", type);
+      res.end(readFileSync(new URL("../public" + req.url, import.meta.url)));
+      return;
+    }
     if (!req.url.startsWith("/api/") && req.url !== "/mcp") {
       res.setHeader("Content-Type", "text/html; charset=utf-8");
       res.end(readFileSync(new URL("../dist/index.html", import.meta.url)));

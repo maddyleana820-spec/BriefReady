@@ -1,8 +1,27 @@
 # BriefReady
 
-BriefReady helps freelancers turn informal client requests into an editable brief, checklist and prioritized follow-up questions. It runs in the browser.
+BriefReady turns a freelancer's messy client messages into a brief the client signs. It shows what is confirmed, what is unclear and what to ask, always with the client's exact words. The client then answers and approves the scope and price on a private link.
 
-**Live demo:** https://briefready-vercel-ten.vercel.app
+- **Live site:** https://briefready-vercel-ten.vercel.app
+- **Try both sides without signing in:** https://briefready-vercel-ten.vercel.app/#demo
+
+![BriefReady home page](docs/home.png)
+
+[Features](docs/FEATURES.md) · [Architecture](docs/ARCHITECTURE.md) · [Testing](docs/TESTING.md) · [Roadmap](docs/ROADMAP.md)
+
+## Run it from source
+
+You need Node.js 24.
+
+```sh
+cd Source
+npm ci
+npm test
+npm run build
+npx vite build && node cloud/dev.mjs
+```
+
+The last line starts the full site at http://127.0.0.1:4555 with a temporary database, so no settings are needed. To host it yourself, see `Source/.env.example`.
 
 ## What's here
 
@@ -20,7 +39,7 @@ BriefReady helps freelancers turn informal client requests into an editable brie
 
 | Tool | What it does |
 |---|---|
-| `analyze_request` | Confirmed, unclear and missing points with the client's exact words, plus questions to ask |
+| `analyze_request` | Confirmed, unclear and not-found points with the client's exact words, plus questions to ask |
 | `write_brief` | Brief, checklist and client questions |
 | `check_scope_change` | Possible added work and contradictions in a new reply |
 | `read_whatsapp_chat` | One person's messages from an exported WhatsApp chat |
@@ -43,4 +62,8 @@ Then try: "Use BriefReady to check this client message: …"
 
 The tools themselves use rules, not AI, and so does the review on the website. The optional Claude AI in the website's Ask chat is separate and off by default. The AI app that calls them does see the messages you paste into it.
 
-Built for CodeWarriors India 2026 (Full-Stack Product Engineering track).
+## Licence and credits
+
+MIT, see `LICENSE`. Other notices are in `THIRD-PARTY.txt`. The layout follows Lumora, a free template from GetLayers. OpenAI Codex and Claude Code wrote much of the code, tests and documentation; `Source/README.md` says which parts.
+
+Built by Tech Solverzz for CodeWarriors India 2026 (Full-Stack Product Engineering track).

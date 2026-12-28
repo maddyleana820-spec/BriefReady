@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowLeft, ArrowRight, Plus, Search, Settings2 } from "lucide-react";
-import { samples, statuses, type Status } from "./analyze";
+import { samples, shown, statuses, type Status } from "./analyze";
+import { hosted } from "./Account";
 import { build, type Review } from "./model";
 import { nameOf, score, type Book } from "./projects";
-import { Reveal } from "./Reveal";
+import { Watermark } from "./Watermark";
 import { createShelf, type Item } from "./shelf";
 
+const site = "https://briefready-vercel-ten.vercel.app/";
 const isStill = () =>
   document.documentElement.hasAttribute("data-still") ||
   matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -163,16 +165,28 @@ export function Home({
           if (e.key === "ArrowRight" && now < cards.length - 1) step(1);
         }}
       >
-        <Reveal text={card.text} />
-        <div className="watermark" aria-hidden="true">
-          PROJECTS
-        </div>
+        <Watermark word="PROJECTS" />
         <div className="wrap home-top">
-          <h1>All your projects</h1>
+          <h1>Turn messy client messages into a brief they sign</h1>
           <p>
-            Each stack is one client request. Solid files are confirmed, orange
-            ones are unclear and outlines are missing.
+            Paste a WhatsApp chat or an email. See what is confirmed, what is
+            unclear and what to ask. Then get the scope and price approved on
+            one private link.
           </p>
+          <div className="home-actions">
+            <button className="btn blue" onClick={() => open("New review")}>
+              Paste a client message
+            </button>
+            <button
+              className="btn"
+              onClick={() => {
+                if (hosted) location.hash = "demo";
+                else window.open(site + "#demo", "_blank", "noopener");
+              }}
+            >
+              See it as the client
+            </button>
+          </div>
         </div>
         {!flat && (
           <div
@@ -220,7 +234,7 @@ export function Home({
               [projects.length, projects.length === 1 ? "project" : "projects"],
               [tally("Confirmed"), "details confirmed"],
               [tally("Unclear"), "still unclear"],
-              [tally("Missing"), "still missing"],
+              [tally("Missing"), "not found yet"],
             ] as const
           ).map(([n, k]) => (
             <div key={k}>
@@ -272,7 +286,7 @@ export function Home({
                       (k) =>
                         rows.filter((r) => r.status === k).length +
                         " " +
-                        k.toLowerCase(),
+                        shown(k).toLowerCase(),
                     )
                     .join(", ")}
                 >

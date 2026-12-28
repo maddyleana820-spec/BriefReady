@@ -1,7 +1,11 @@
-import type { Book, Project } from "./projects";
+import type { Book, Project } from "./projects.js";
 export type ChatMessage = { from: string; text: string };
-const stamp =
-  /^\u200e?\[?(\d{1,4}[\/.-]\d{1,2}[\/.-]\d{1,4}),? +(\d{1,2}[:.]\d{2}(?:[:.]\d{2})?(?:[\s\u202f\u00a0]?[ap]\.?m\.?)?)\]?(?: -)? /i;
+const day = String.raw`\d{1,4}[\/.-]\d{1,2}(?:[\/.-]\d{1,4})?`;
+const clock = String.raw`\d{1,2}[:.]\d{2}(?:[:.]\d{2})?(?:[\s\u202f\u00a0]?[ap]\.?m\.?)?`;
+const stamp = new RegExp(
+  String.raw`^\u200e?(?:\[?${day},? +${clock}\]?(?: -)? |\[${clock}, ${day}\] )`,
+  "i",
+);
 const system =
   /end-to-end encrypted|<media omitted>|(?:image|video|audio|sticker|document) omitted|this message was deleted|you deleted this message|missed (?:voice|video) call/i;
 /** Read a WhatsApp "Export chat" text file (Android and iPhone layouts). */

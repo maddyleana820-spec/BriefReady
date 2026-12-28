@@ -1,4 +1,5 @@
 import { analyze, type Finding } from "./analyze.js";
+import { hinglish } from "./hinglish.js";
 export const tabs = [
   "Scope audit",
   "Draft brief",
@@ -6,7 +7,12 @@ export const tabs = [
   "Questions",
 ] as const;
 export type Tab = (typeof tabs)[number];
-export const tones = ["Concise chat", "Polite email", "Markdown"];
+export const tones = [
+  "Concise chat",
+  "Polite email",
+  "Markdown",
+  "Hinglish questions",
+];
 export type Line = { text: string; checked: boolean; p: number };
 export function build(
   messages: string[],
@@ -45,6 +51,8 @@ export function build(
         )
         .join("\n") || "Review with the client.",
   };
+  const no = [...new Set(rows.filter((r) => r.out).map((r) => r.quote))];
+  if (no.length) fields["Not included"] = no.join(" · ");
   const list: Line[] = [
     ...new Set([
       ...facts
@@ -78,7 +86,8 @@ export function build(
 export type Review = ReturnType<typeof build>;
 export function format(s: Review, tone: string, tab?: Tab) {
   const md = tone === tones[2],
-    mail = tone === tones[1];
+    mail = tone === tones[1],
+    hi = tone === tones[3];
   const sections = [
     [
       s.title ? "Project brief — " + s.title : "Project brief",
@@ -101,7 +110,14 @@ export function format(s: Review, tone: string, tab?: Tab) {
       s.questions
         .filter((x) => x.checked && x.text.trim())
         .sort((a, b) => a.p - b.p)
-        .map((x, i) => i + 1 + ". " + (mail ? "" : "[P" + x.p + "] ") + x.text)
+        .map(
+          (x, i) =>
+            i +
+            1 +
+            ". " +
+            (mail || hi ? "" : "[P" + x.p + "] ") +
+            (hi ? hinglish(x.text) : x.text),
+        )
         .join("\n"),
     ],
   ];

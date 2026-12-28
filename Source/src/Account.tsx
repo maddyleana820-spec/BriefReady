@@ -43,6 +43,10 @@ export async function api<T = Result>(
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(body),
+    // A stuck live update must not hold back the next one.
+    signal: /^share-(read|live)$/.test(path)
+      ? AbortSignal.timeout(6000)
+      : undefined,
   });
   const result = await response.json().catch(() => null);
   if (!response.ok || !result) {

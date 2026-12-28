@@ -11,7 +11,7 @@ import {
 } from "lucide-react";
 import { api } from "./Account";
 import { ReceiptCheck } from "./Client";
-import { PayToggle, QuoteTable, Stages } from "./Money";
+import { Payments, PayToggle, QuoteTable, Stages } from "./Money";
 import { nameOf, report, revise, type Project } from "./projects";
 import {
   agreed,
@@ -304,6 +304,7 @@ function Changes({
   const total = agreed(p);
   return (
     <section>
+      <Payments p={p} keep={keep} />
       <h3>Paid changes</h3>
       {waiting.map((s) => (
         <PriceChange

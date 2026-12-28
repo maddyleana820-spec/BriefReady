@@ -1,0 +1,10 @@
+# BriefReady
+
+> Turns a freelancer's client messages (WhatsApp, email, notes) into a project brief. Every point is marked confirmed, unclear or not found, with the client's exact words.
+
+- Website: https://briefready-vercel-ten.vercel.app/
+- Try both sides without an account: https://briefready-vercel-ten.vercel.app/#demo
+- MCP address (Streamable HTTP, read-only, no account): https://briefready-vercel-ten.vercel.app/mcp
+- Source code: https://github.com/maddyleana820-spec/BriefReady
+
+The review uses fixed rules in English, Hinglish and basic Hindi. It is not a language model and it makes mistakes. The site has a page called "How accurate it is" that shows them.

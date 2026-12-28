@@ -300,14 +300,6 @@ dialog button:focus-visible {
   border-radius: 0 0 32px 32px;
   background: linear-gradient(170deg, var(--hero-from), var(--hero-to));
 }
-.reveal {
-  position: absolute;
-  inset: 0;
-  z-index: -2;
-  width: 100%;
-  height: 100%;
-  pointer-events: none;
-}
 .watermark {
   position: absolute;
   inset-inline: 0;
@@ -322,7 +314,7 @@ dialog button:focus-visible {
 }
 .hero .watermark {
   bottom: 46px;
-  z-index: -1;
+  z-index: -3;
   color: #ffffff61;
 }
 .dark .hero .watermark {
@@ -1047,7 +1039,7 @@ footer .watermark {
   border-radius: 0 0 32px 32px;
   background: #0a0a0a;
   color: #fff;
-  transition: transform 0.72s cubic-bezier(0.6, 0, 0.2, 1);
+  transition: transform 0.5s cubic-bezier(0.6, 0, 0.2, 1);
 }
 .intro[data-phase="lift"] {
   transform: translateY(-101%);
@@ -1245,9 +1237,6 @@ footer .watermark {
 }
 
 /* Fainter behind the copy, so the words there stay readable. */
-.reveal {
-  mask-image: linear-gradient(90deg, #0004 30%, #000 48%);
-}
 .screen .tabs button[aria-pressed="true"] svg {
   color: #fff;
   opacity: 1;
@@ -1312,9 +1301,6 @@ footer .watermark {
   font-size: 15.5px;
   line-height: 1.5;
   color: var(--soft);
-}
-.home .reveal {
-  mask-image: linear-gradient(#0003 24%, #000 42%);
 }
 .home .hero .watermark {
   bottom: 84px;
@@ -2091,4 +2077,419 @@ footer .watermark {
   .timeline .stage {
     height: 270px;
   }
+}
+
+/* Finals: opening screen, client page, demo and accuracy */
+.screen .home .home-top h1 {
+  max-width: 15ch;
+  font-size: clamp(34px, 3.5vw, 54px);
+  line-height: 1.06;
+  text-wrap: balance;
+}
+.home .home-top p {
+  max-width: 44ch;
+  margin-top: 16px;
+}
+.home-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  margin-top: 16px;
+}
+.home-actions .btn {
+  min-height: 48px;
+  padding: 0 22px;
+}
+.home-actions .btn:not(.blue) {
+  background: color-mix(in srgb, var(--sheet) 55%, transparent);
+}
+.home .home-top {
+  position: relative;
+  z-index: 2;
+  display: block;
+}
+@media (min-width: 901px) {
+  .home .home-top {
+    position: absolute;
+    inset-inline: 0;
+    top: clamp(96px, 15dvh, 150px);
+    padding-top: 0;
+    pointer-events: none;
+  }
+  .home .home-top > * {
+    pointer-events: auto;
+    width: fit-content;
+  }
+  /* The whole scene moves right, so no stack is cut off beside the headline. */
+  .home .shelf {
+    translate: 19% 0;
+  }
+  .home .hero {
+    overflow: clip;
+  }
+}
+.tallies {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.tallies button {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-height: 44px;
+  padding: 0 16px;
+  border: 1px solid color-mix(in srgb, var(--inktext) 26%, transparent);
+  border-radius: 999px;
+  color: var(--inktext);
+}
+.tallies .Confirmed {
+  border-color: transparent;
+  background: #0a0a0a;
+  color: #fff;
+}
+.tallies .Unclear {
+  border-color: transparent;
+  background: #b15f2c;
+  color: #fff;
+}
+.tallies .Missing {
+  border-style: dashed;
+}
+.owed {
+  display: block;
+  margin-bottom: 14px;
+  padding: 12px 18px;
+  border-radius: 16px;
+  background: var(--high);
+  color: var(--inktext);
+  text-align: left;
+  font-weight: 600;
+}
+.unwanted {
+  margin-top: 26px;
+  padding-top: 18px;
+  border-top: 1px solid var(--edge);
+}
+.unwanted .row,
+.payments > .row {
+  gap: 12px;
+  padding: 8px 0;
+}
+.unwanted .row span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+  text-decoration: line-through;
+  color: var(--gray);
+}
+.payments {
+  margin: 18px 0;
+}
+.payments .row small {
+  display: block;
+  color: var(--gray);
+}
+.who {
+  margin: 14px 0 0;
+  padding: 14px 16px;
+  border: 1px solid var(--accent);
+  border-radius: 16px;
+}
+.who legend {
+  padding: 0 6px;
+  font-weight: 600;
+}
+.who .chips button {
+  min-height: 44px;
+}
+/* The Ask button is a side tab, so it never covers a button below it. */
+.chat-open {
+  top: 50%;
+  right: 0;
+  bottom: auto;
+  min-height: 48px;
+  padding: 13px 10px;
+  border-right: 0;
+  border-radius: 14px 0 0 14px;
+}
+.chat-open span {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+.chat {
+  bottom: 20px;
+  max-height: min(680px, calc(100dvh - 40px));
+}
+@media (max-width: 720px) {
+  .chat {
+    bottom: 12px;
+    max-height: calc(100dvh - 24px);
+  }
+}
+.waiting {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.client-page > .card {
+  min-width: 0;
+}
+.client-page .client-head p {
+  max-width: 52ch;
+  font-size: 17px;
+}
+.tongue {
+  display: inline-flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  color: var(--gray);
+}
+.tongue select {
+  min-height: 44px;
+  padding: 0 12px;
+  border: 1px solid var(--rim);
+  border-radius: 999px;
+  background: var(--paper);
+  color: var(--inktext);
+}
+.client-asks > .row {
+  flex-wrap: wrap;
+  gap: 6px 16px;
+}
+.asked {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 14px;
+}
+.asked > i {
+  display: block;
+  height: 8px;
+  overflow: hidden;
+  border-radius: 9px;
+  background: var(--rim);
+}
+.asked > i > i {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transform-origin: left;
+  transition: transform 0.35s var(--spring);
+}
+.client-page .answer {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+.client-page .answer textarea {
+  flex: 1;
+  min-width: 0;
+  min-height: 48px;
+  margin: 0;
+  padding: 11px 14px;
+  field-sizing: content;
+}
+.client-page .answer .voice {
+  flex: none;
+  max-width: 45%;
+  margin: 2px 0 0;
+}
+.client-page .answer .voice [role="status"]:empty {
+  display: none;
+}
+.vague {
+  display: block;
+  margin-top: 6px;
+  color: var(--blue);
+}
+.client-foot {
+  text-align: center;
+  font-size: 14px;
+  color: var(--gray);
+}
+.demo {
+  width: calc(100% - 2 * var(--pad));
+  max-width: 1320px;
+  margin-inline: auto;
+  padding: 18px 0 60px;
+}
+.demo-top,
+.demo-end {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+}
+.demo-top .brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 44px;
+}
+.demo-intro {
+  margin: 34px 0 26px;
+}
+.demo-intro h1 {
+  font-size: clamp(32px, 4.4vw, 60px);
+  font-weight: 600;
+  color: var(--inktext);
+  line-height: 1.04;
+  letter-spacing: -0.035em;
+}
+.demo-intro p {
+  max-width: 62ch;
+  margin-top: 14px;
+  color: var(--soft);
+}
+.demo-switch {
+  display: none;
+}
+.demo-sides {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  align-items: start;
+  gap: 24px;
+}
+.demo-you {
+  position: sticky;
+  top: 18px;
+  max-height: calc(100dvh - 36px);
+  overflow-y: auto;
+  padding: clamp(18px, 2.4vw, 32px);
+  border-radius: 28px;
+  background: linear-gradient(170deg, var(--hero-from), var(--hero-to));
+}
+.demo-you h2 {
+  font-size: 22px;
+  font-weight: 600;
+}
+.demo-you blockquote {
+  margin: 10px 0;
+  color: var(--soft);
+}
+.demo-you .stage {
+  height: clamp(230px, 38dvh, 380px);
+}
+.demo-news {
+  display: grid;
+  justify-items: start;
+  gap: 10px;
+}
+.demo-news ul {
+  display: grid;
+  gap: 6px;
+  font-size: 15px;
+}
+.demo-news b {
+  overflow-wrap: anywhere;
+}
+.demo-client {
+  max-height: calc(100dvh - 36px);
+  overflow-y: auto;
+  padding: 14px;
+  border: 1px solid var(--rim);
+  border-radius: 28px;
+}
+.demo-client .client-page {
+  padding: 0;
+  gap: 14px;
+}
+.demo-client .client-page .card {
+  padding: clamp(16px, 2vw, 26px);
+}
+.demo-client .client-page h1 {
+  font-size: 30px;
+}
+.demo-end {
+  justify-content: flex-start;
+  margin-top: 26px;
+}
+@media (max-width: 900px) {
+  .demo-switch {
+    position: sticky;
+    top: 0;
+    z-index: 5;
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 6px;
+    margin-bottom: 14px;
+    padding: 8px 0;
+    background: var(--page);
+  }
+  .demo-switch button {
+    min-height: 46px;
+    border: 1px solid var(--rim);
+    border-radius: 14px;
+    font-weight: 600;
+    font-size: 14px;
+  }
+  .demo-switch button[aria-pressed="true"] {
+    background: #0a0a0a;
+    color: #fff;
+  }
+  .demo-sides {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .demo-sides[data-side="client"] .demo-you,
+  .demo-sides[data-side="you"] .demo-client {
+    display: none;
+  }
+  .demo-you,
+  .demo-client {
+    position: static;
+    max-height: none;
+  }
+  .demo-client {
+    padding: 0;
+    border: 0;
+  }
+}
+.accuracy dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px 40px;
+  margin: 18px 0;
+}
+.accuracy dd {
+  font-size: 28px;
+  font-weight: 600;
+}
+.accuracy dd small {
+  font-size: 16px;
+  font-weight: 500;
+  color: var(--gray);
+}
+.accuracy h3 {
+  margin-top: 20px;
+  font-weight: 600;
+}
+.accuracy li {
+  padding: 10px 0;
+  border-top: 1px solid var(--edge);
+}
+.accuracy li small {
+  display: block;
+  color: var(--blue);
+}
+.foot-end button {
+  margin-left: 18px;
+  min-height: 44px;
+  text-decoration: underline;
+}
+body:has(.chat) .chat-open {
+  visibility: hidden;
+}
+/* A fixed height with tall padding clipped the chosen project type. */
+.project-form select {
+  padding-block: 0;
+  line-height: normal;
 }

@@ -13,7 +13,9 @@ import {
   verify,
 } from "node:crypto";
 import { Secret, TOTP } from "otpauth";
-import { chat, find, type AI } from "./ai.js";
+import { chat, find, readImage, type AI } from "./ai.js";
+import { demo, demoChange, maker } from "../src/demo.js";
+import { replyFrom } from "../src/transfer.js";
 
 export type Row = Record<string, any>;
 export type Query = (text: string, values?: unknown[]) => Promise<Row[]>;
@@ -22,6 +24,9 @@ export type Env = { query: Query; key: string; ai?: AI };
 const HOUR = 3600000;
 const SESSION = 12 * HOUR;
 const LINK = 30 * 24 * HOUR;
+const DEMO = 2 * HOUR;
+// Registration never allows a space, so nobody can sign in as this owner.
+const GUEST = "demo freelancer";
 const LIMIT = 4_000_000; // Vercel rejects bodies over 4.5 MB.
 
 export const schema = [
@@ -31,6 +36,7 @@ export const schema = [
   `CREATE TABLE IF NOT EXISTS attempts(id text PRIMARY KEY, count integer NOT NULL, expires double precision NOT NULL)`,
   `CREATE TABLE IF NOT EXISTS shares(id text PRIMARY KEY, owner text NOT NULL REFERENCES accounts(name) ON DELETE CASCADE, data text NOT NULL, answers text, approval text, expires double precision NOT NULL)`,
   `ALTER TABLE shares ADD COLUMN IF NOT EXISTS live text`,
+  `ALTER TABLE shares ADD COLUMN IF NOT EXISTS opened double precision`,
   `CREATE TABLE IF NOT EXISTS changes(id text PRIMARY KEY, share text NOT NULL REFERENCES shares(id) ON DELETE CASCADE, data text NOT NULL, decision text, made double precision NOT NULL)`,
 ];
 
@@ -229,8 +235,9 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       const open = (v: string | null) => (v ? unseal(key, v, row.id) : null);
       return {
         ...data,
-        owner: row.owner,
+        owner: data.by || row.owner,
         expires: row.expires,
+        opened: row.opened,
         answers: open(row.answers),
         approval: open(row.approval),
         live: open(row.live),
@@ -436,7 +443,9 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       const quote = body.quote ?? null;
       if (quote && JSON.stringify(quote).length > 20000)
         throw new Problem("The quote is too long.");
+      const by = body.by ? text(body.by, 80, "business name") : "";
       const content = {
+        by,
         title,
         brief,
         questions: body.questions,
@@ -481,6 +490,70 @@ export async function handle(request: Request, env: Env): Promise<Response> {
     }
     if (route === "share-read") {
       await limit("read:" + ip, 600);
+      // Only the client's page says it is the client. The freelancer also reads this.
+      if (body.client === true && isToken(body.token))
+        await query(
+          "UPDATE shares SET opened=$1 WHERE id=$2 AND opened IS NULL AND expires>$1",
+          [now, hash(body.token)],
+        );
+      return reply(await room());
+    }
+    // A demo needs no account. Its wording is fixed in src/demo.ts.
+    if (route === "demo-create") {
+      await limit("demo:" + ip, 20, HOUR);
+      await limit("demo-day", 3000, 24 * HOUR);
+      await query("DELETE FROM shares WHERE expires<=$1", [now]);
+      await query(
+        "INSERT INTO accounts(name,salt,verifier,factor,backups,last_step) VALUES($1,'','','','{}',0) ON CONFLICT DO NOTHING",
+        [GUEST],
+      );
+      const secret = token(),
+        id = hash(secret);
+      await query(
+        "INSERT INTO shares(id,owner,data,expires) VALUES($1,$2,$3,$4)",
+        [
+          id,
+          GUEST,
+          seal(
+            keyFor(secret, "share"),
+            { by: maker, replies: [], ...demo() },
+            id,
+          ),
+          now + DEMO,
+        ],
+      );
+      return reply({ token: secret, expires: now + DEMO });
+    }
+    if (route === "demo-update" || route === "demo-change") {
+      await limit("write:" + ip, 60);
+      const { row, key, data } = await shared();
+      if (row.owner !== GUEST)
+        throw new Problem("This link is not valid.", 404);
+      if (route === "demo-change") {
+        const change = demoChange(),
+          id = hash(row.id + change.id);
+        await query(
+          "INSERT INTO changes(id,share,data,made) VALUES($1,$2,$3,$4) ON CONFLICT(id) DO NOTHING",
+          [id, row.id, seal(key, change, id), now],
+        );
+        return reply(await room());
+      }
+      if (!row.answers) throw new Problem("Answer a question first.");
+      const { list } = unseal(key, row.answers, row.id);
+      const replies = [
+        ...data.replies,
+        replyFrom(data.questions, list).slice(0, 5000),
+      ].slice(-3);
+      const done = await query(
+        "UPDATE shares SET data=$1,answers=NULL,live=NULL WHERE id=$2 AND approval IS NULL AND data=$3 RETURNING id",
+        [
+          seal(key, { by: maker, replies, ...demo(replies) }, row.id),
+          row.id,
+          row.data,
+        ],
+      );
+      if (!done.length)
+        throw new Problem("This brief is already approved.", 409);
       return reply(await room());
     }
     // The client's page says which files are filled in, never the unsent words.
@@ -561,6 +634,23 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       return reply(await room());
     }
     if (route === "ai") return reply({ on: !!env.ai });
+    if (route === "read-image") {
+      await limit("ai:" + ip, 12);
+      if (!env.ai) return reply({ off: true });
+      await limit("ai-day", 400, 24 * HOUR);
+      if (
+        typeof body.image !== "string" ||
+        !/^[A-Za-z0-9+/]+=*$/.test(body.image) ||
+        body.image.length > 3_000_000
+      )
+        throw new Problem("Choose a smaller screenshot.");
+      try {
+        return reply(await readImage(env.ai, body.image));
+      } catch (e) {
+        console.error("AI:", e instanceof Error ? e.message : e);
+        return reply({ off: true });
+      }
+    }
     if (route === "chat" || route === "find") {
       await limit("ai:" + ip, 12);
       if (!env.ai) return reply({ off: true });

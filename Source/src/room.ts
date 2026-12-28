@@ -4,7 +4,9 @@ import { useEffect, useRef, useState } from "react";
 import { analyze, type Finding, type Status } from "./analyze";
 import { api } from "./Account";
 import type { Quote } from "./quote";
+import { asks, type File } from "./packet";
 import { replyFrom } from "./transfer";
+export { asks, nameFile } from "./packet";
 
 export type Change = {
   id: string;
@@ -18,9 +20,11 @@ export type Room = {
   title: string;
   brief: string;
   questions: string[];
-  files?: { label: string; status: Status; q: number }[];
+  files?: File[];
   quote?: Quote | null;
   owner: string;
+  /** When the client's page was first opened. */
+  opened: number | null;
   expires: number;
   now: number;
   answers: { list: string[]; at: string } | null;
@@ -28,13 +32,6 @@ export type Room = {
   live: { states: string[]; at: number } | null;
   changes: Change[];
 };
-export const asks = (r: Finding) =>
-  r.question || "Could you clarify “" + r.quote + "”?";
-/** Several findings can be features, so those show what the client asked for. */
-export const nameFile = (r: Finding) =>
-  ["Feature", "Deliverable"].includes(r.label) && r.quote
-    ? r.quote[0].toUpperCase() + r.quote.slice(1)
-    : r.label;
 /** Blank, a definite answer, or one the rules still find vague. */
 export function stateOf(question: string, answer = ""): "" | Status {
   if (!answer.trim()) return "";

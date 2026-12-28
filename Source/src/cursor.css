@@ -37,3 +37,62 @@
   }
 }
 
+/* Mouse.tsx: card edges and paper sheets */
+/* Watermark.tsx: the word only sets the size, the dots are drawn */
+.watermark {
+  --dot: #ffffffd9;
+  --dot-moved: #cf804799;
+}
+.dark .watermark {
+  --dot: #ffffff24;
+}
+footer .watermark,
+.dark footer .watermark {
+  --dot: #ffffff30;
+}
+.watermark span {
+  visibility: hidden;
+}
+.watermark canvas {
+  position: absolute;
+  left: 0;
+  top: -50px;
+  width: 100%;
+  height: calc(100% + 100px);
+}
+@media (any-pointer: fine) and (prefers-reduced-motion: no-preference) and (forced-colors: none) {
+  .card:not(.panel) {
+    position: relative;
+  }
+  .card:not(.panel)::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    padding: 2px;
+    background: radial-gradient(
+      260px circle at var(--mx, 50%) var(--my, 50%),
+      #df8f55,
+      #cf804755 45%,
+      transparent 75%
+    );
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    opacity: 0;
+    transition: opacity 0.35s;
+    pointer-events: none;
+  }
+  .card[data-lit]:not(.panel)::after {
+    opacity: 1;
+  }
+}
+.sheet-bit {
+  position: fixed;
+  z-index: 9998;
+  width: 14px;
+  height: 18px;
+  border-radius: 2px;
+  box-shadow: 0 1px 3px #0004;
+  pointer-events: none;
+}

@@ -25,11 +25,11 @@ export function Intro({ done }: { done: () => void }) {
     };
     const start = performance.now();
     let frame = requestAnimationFrame(function step(now) {
-      const t = Math.min(1, Math.max(0, now - start) / 1300);
+      const t = Math.min(1, Math.max(0, now - start) / 650);
       count(Math.round(ease(t) * 100));
       if (t < 1) frame = requestAnimationFrame(step);
     });
-    const end = setTimeout(done, 2100);
+    const end = setTimeout(done, 1200);
     media.addEventListener("change", done);
     addEventListener("keydown", skip);
     return () => {

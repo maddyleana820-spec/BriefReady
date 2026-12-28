@@ -6116,9 +6116,9 @@ var require_patternProperties = __commonJS({
       code(cxt) {
         const { gen, schema, data, parentSchema, it } = cxt;
         const { opts } = it;
-        const patterns = (0, code_1.allSchemaProperties)(schema);
-        const alwaysValidPatterns = patterns.filter((p) => (0, util_1.alwaysValidSchema)(it, schema[p]));
-        if (patterns.length === 0 || alwaysValidPatterns.length === patterns.length && (!it.opts.unevaluated || it.props === true)) {
+        const patterns2 = (0, code_1.allSchemaProperties)(schema);
+        const alwaysValidPatterns = patterns2.filter((p) => (0, util_1.alwaysValidSchema)(it, schema[p]));
+        if (patterns2.length === 0 || alwaysValidPatterns.length === patterns2.length && (!it.opts.unevaluated || it.props === true)) {
           return;
         }
         const checkProperties = opts.strictSchema && !opts.allowMatchingProperties && parentSchema.properties;
@@ -6129,7 +6129,7 @@ var require_patternProperties = __commonJS({
         const { props } = it;
         validatePatternProperties();
         function validatePatternProperties() {
-          for (const pat of patterns) {
+          for (const pat of patterns2) {
             if (checkProperties)
               checkMatchingProperties(pat);
             if (it.allErrors) {
@@ -7017,8 +7017,8 @@ var require_formats = __commonJS({
         return false;
       const year = +matches[1];
       const month = +matches[2];
-      const day = +matches[3];
-      return month >= 1 && month <= 12 && day >= 1 && day <= (month === 2 && isLeapYear(year) ? 29 : DAYS[month]);
+      const day2 = +matches[3];
+      return month >= 1 && month <= 12 && day2 >= 1 && day2 <= (month === 2 && isLeapYear(year) ? 29 : DAYS[month]);
     }
     function compareDate(d1, d2) {
       if (!(d1 && d2))
@@ -11021,8 +11021,8 @@ var $ZodUnion = /* @__PURE__ */ $constructor("$ZodUnion", (inst, def) => {
   });
   defineLazyInternal(inst, "pattern", (zod) => {
     if (zod.def.options.every((o) => o._zod.pattern)) {
-      const patterns = zod.def.options.map((o) => o._zod.pattern);
-      return new RegExp(`^(${patterns.map((p) => cleanRegex(p.source)).join("|")})$`);
+      const patterns2 = zod.def.options.map((o) => o._zod.pattern);
+      return new RegExp(`^(${patterns2.map((p) => cleanRegex(p.source)).join("|")})$`);
     }
     return void 0;
   });
@@ -23500,7 +23500,7 @@ var exactPattern = (p) => exactPatterns.get(p) ?? p;
 var stringProcessor = (schema, ctx, _json, _params) => {
   const json3 = _json;
   json3.type = "string";
-  const { minimum, maximum, format: format2, patterns, contentEncoding, laxFormat } = aggregateChecks(schema);
+  const { minimum, maximum, format: format2, patterns: patterns2, contentEncoding, laxFormat } = aggregateChecks(schema);
   if (typeof minimum === "number")
     json3.minLength = minimum;
   if (typeof maximum === "number")
@@ -23515,8 +23515,8 @@ var stringProcessor = (schema, ctx, _json, _params) => {
   }
   if (contentEncoding)
     json3.contentEncoding = contentEncoding;
-  if (patterns && patterns.size > 0) {
-    const patternList = [...patterns].map(exactPattern);
+  if (patterns2 && patterns2.size > 0) {
+    const patternList = [...patterns2].map(exactPattern);
     if (patternList.length === 1)
       json3.pattern = patternList[0].source;
     else if (patternList.length > 1) {
@@ -23931,14 +23931,14 @@ var recordProcessor = (schema, ctx, _json, params) => {
   const def = schema._zod.def;
   json3.type = "object";
   const keyType = def.keyType;
-  const patterns = aggregateChecks(keyType).patterns;
-  if (def.mode === "loose" && patterns && patterns.size > 0) {
+  const patterns2 = aggregateChecks(keyType).patterns;
+  if (def.mode === "loose" && patterns2 && patterns2.size > 0) {
     const valueSchema = processSchema(def.valueType, ctx, {
       ...params,
       path: [...params.path, "patternProperties", "*"]
     });
     json3.patternProperties = {};
-    for (const pattern of patterns) {
+    for (const pattern of patterns2) {
       assignProp(json3.patternProperties, exactPattern(pattern).source, valueSchema);
     }
   } else {
@@ -26542,7 +26542,7 @@ function convertBaseSchema(schema, ctx) {
         }
         if (schema.additionalProperties === false) {
           const propertyKeys = Object.keys(shape);
-          const patterns = patternKeys.map((p) => new RegExp(p));
+          const patterns2 = patternKeys.map((p) => new RegExp(p));
           const basePatternSchema = zodSchema;
           zodSchema = zodSchema.check((payload) => {
             if (!isPlainObject(payload.value))
@@ -26551,7 +26551,7 @@ function convertBaseSchema(schema, ctx) {
             for (const key2 of Object.keys(payload.value)) {
               if (propertyKeys.includes(key2))
                 continue;
-              if (patterns.some((regex) => regex.test(key2)))
+              if (patterns2.some((regex) => regex.test(key2)))
                 continue;
               unrecognized.push(key2);
             }
@@ -29091,9 +29091,9 @@ var ParseStatus = class _ParseStatus {
     }
     return { status: status.value, value: arrayValue };
   }
-  static async mergeObjectAsync(status, pairs) {
+  static async mergeObjectAsync(status, pairs2) {
     const syncPairs = [];
-    for (const pair of pairs) {
+    for (const pair of pairs2) {
       const key2 = await pair.key;
       const value = await pair.value;
       syncPairs.push({
@@ -29103,9 +29103,9 @@ var ParseStatus = class _ParseStatus {
     }
     return _ParseStatus.mergeObjectSync(status, syncPairs);
   }
-  static mergeObjectSync(status, pairs) {
+  static mergeObjectSync(status, pairs2) {
     const finalObject = {};
-    for (const pair of pairs) {
+    for (const pair of pairs2) {
       const { key: key2, value } = pair;
       if (key2.status === "aborted")
         return INVALID2;
@@ -30950,11 +30950,11 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
         }
       }
     }
-    const pairs = [];
+    const pairs2 = [];
     for (const key2 of shapeKeys) {
       const keyValidator = shape[key2];
       const value = ctx.data[key2];
-      pairs.push({
+      pairs2.push({
         key: { status: "valid", value: key2 },
         value: keyValidator._parse(new ParseInputLazyPath(ctx, value, ctx.path, key2)),
         alwaysSet: key2 in ctx.data
@@ -30964,7 +30964,7 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
       const unknownKeys = this._def.unknownKeys;
       if (unknownKeys === "passthrough") {
         for (const key2 of extraKeys) {
-          pairs.push({
+          pairs2.push({
             key: { status: "valid", value: key2 },
             value: { status: "valid", value: ctx.data[key2] }
           });
@@ -30985,7 +30985,7 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
       const catchall = this._def.catchall;
       for (const key2 of extraKeys) {
         const value = ctx.data[key2];
-        pairs.push({
+        pairs2.push({
           key: { status: "valid", value: key2 },
           value: catchall._parse(
             new ParseInputLazyPath(ctx, value, ctx.path, key2)
@@ -30998,7 +30998,7 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
     if (ctx.common.async) {
       return Promise.resolve().then(async () => {
         const syncPairs = [];
-        for (const pair of pairs) {
+        for (const pair of pairs2) {
           const key2 = await pair.key;
           const value = await pair.value;
           syncPairs.push({
@@ -31012,7 +31012,7 @@ var ZodObject2 = class _ZodObject extends ZodType2 {
         return ParseStatus.mergeObjectSync(status, syncPairs);
       });
     } else {
-      return ParseStatus.mergeObjectSync(status, pairs);
+      return ParseStatus.mergeObjectSync(status, pairs2);
     }
   }
   get shape() {
@@ -31629,20 +31629,20 @@ var ZodRecord2 = class _ZodRecord extends ZodType2 {
       });
       return INVALID2;
     }
-    const pairs = [];
+    const pairs2 = [];
     const keyType = this._def.keyType;
     const valueType = this._def.valueType;
     for (const key2 in ctx.data) {
-      pairs.push({
+      pairs2.push({
         key: keyType._parse(new ParseInputLazyPath(ctx, key2, ctx.path, key2)),
         value: valueType._parse(new ParseInputLazyPath(ctx, ctx.data[key2], ctx.path, key2)),
         alwaysSet: key2 in ctx.data
       });
     }
     if (ctx.common.async) {
-      return ParseStatus.mergeObjectAsync(status, pairs);
+      return ParseStatus.mergeObjectAsync(status, pairs2);
     } else {
-      return ParseStatus.mergeObjectSync(status, pairs);
+      return ParseStatus.mergeObjectSync(status, pairs2);
     }
   }
   get element() {
@@ -31684,7 +31684,7 @@ var ZodMap2 = class extends ZodType2 {
     }
     const keyType = this._def.keyType;
     const valueType = this._def.valueType;
-    const pairs = [...ctx.data.entries()].map(([key2, value], index) => {
+    const pairs2 = [...ctx.data.entries()].map(([key2, value], index) => {
       return {
         key: keyType._parse(new ParseInputLazyPath(ctx, key2, ctx.path, [index, "key"])),
         value: valueType._parse(new ParseInputLazyPath(ctx, value, ctx.path, [index, "value"]))
@@ -31693,7 +31693,7 @@ var ZodMap2 = class extends ZodType2 {
     if (ctx.common.async) {
       const finalMap = /* @__PURE__ */ new Map();
       return Promise.resolve().then(async () => {
-        for (const pair of pairs) {
+        for (const pair of pairs2) {
           const key2 = await pair.key;
           const value = await pair.value;
           if (key2.status === "aborted" || value.status === "aborted") {
@@ -31708,7 +31708,7 @@ var ZodMap2 = class extends ZodType2 {
       });
     } else {
       const finalMap = /* @__PURE__ */ new Map();
-      for (const pair of pairs) {
+      for (const pair of pairs2) {
         const key2 = pair.key;
         const value = pair.value;
         if (key2.status === "aborted" || value.status === "aborted") {
@@ -36699,7 +36699,7 @@ var EMPTY_COMPLETION_RESULT = {
 // src/analyze.ts
 var num = String.raw`\d+(?:,\d+)*(?:\.\d+)?`;
 var span = num + String.raw`(?:\s*(?:-|–|to|se)\s*(?:[$€£₹]\s*|Rs\.?\s*)?${num})?`;
-var unit = String.raw`\s*(?:k|lakhs?|lacs?|crores?|cr|hazaa?r|hajaa?r|thousand|million)\b`;
+var unit = String.raw`\s*(?:(?:k|l|lakhs?|lacs?|crores?|cr|hazaa?r|hajaa?r|thousand|million)\b|(?:हजार|हज़ार|हज़ार|लाख|करोड़|करोड़)(?![\u0900-\u097F]))`;
 var money = String.raw`\s*(?:dollars?|rupees|rupaye|rs|usd|inr|euros?|bucks)\b`;
 var people = String.raw`(?!\d|[,.]\d|\s*(?:\+\s*)?(?:users|customers|members|visitors|followers|products|items|students|people|orders|downloads|views|words|photos|images|sq|days?|weeks?|months?|years?|pages?|din|hafte|mahine|%)\b)`;
 var lead = String.raw`(?:(?:budget(?:\s+(?:is|of|hai|ka))?:?|under|up to|upto|max(?:imum)?|below|around|about|approx(?:imately)?\.?|roughly|within)\s*)`;
@@ -36713,18 +36713,21 @@ var scale = {
   t: 1e3,
   l: 1e5,
   c: 1e7,
-  m: 1e6
+  m: 1e6,
+  \u0939: 1e3,
+  \u0932: 1e5,
+  \u0915: 1e7
 };
 function amount(quote) {
   const values = [...quote.matchAll(/\d+(?:,\d+)*(?:\.\d+)?/g)].map(
     (m) => Number(m[0].replace(/,/g, ""))
   );
   const suffix = quote.match(
-    /\d\s*(k|lakhs?|lacs?|crores?|cr|hazaa?r|hajaa?r|thousand|million)\b/i
+    /\d\s*(k\b|l\b|lakhs?\b|lacs?\b|crores?\b|cr\b|hazaa?r\b|hajaa?r\b|thousand\b|million\b|हजार|हज़ार|हज़ार|लाख|करोड़|करोड़)/i
   )?.[1][0];
   return values.map((n) => n * (suffix ? scale[suffix.toLowerCase()] : 1));
 }
-function analyze(raw) {
+function match(raw) {
   const rows = [];
   function add(label2, re, q = "", priority = 1, key2 = label2) {
     for (const m of raw.matchAll(re)) {
@@ -36737,12 +36740,15 @@ function analyze(raw) {
       }
       if (taken()) continue;
       const quote = raw.slice(a, b);
-      const prior = raw.slice(Math.max(0, a - 100), a).split(/[.!?;\n]|\b(?:but|instead)\b/i).pop().replace(/\bno (?:rush|hurry|problem|worries|issues?)\b/gi, "");
+      const prior = raw.slice(Math.max(0, a - 100), a).split(/[.!?;\n]|\b(?:but|instead|then)\b/i).pop().replace(/\bno (?:rush|hurry|problem|worries|issues?)\b/gi, "");
       const after = raw.slice(b, b + 45);
-      const doubt = /\b(?:considering|perhaps|not sure|undecided|potential|possible|remove|drop|skip|cancel|maybe|might|possibly|optional|no|not|never|exclude|without|don.t|won.t|could consider|or|unsure|avoid|existing|current|previous|old|former|later|if possible|used to have|(?:site|app|store|version|website) had|shayad)\b/i.test(
+      const doubt = /\b(?:considering|perhaps|not sure|undecided|potential|possible|remove|drop|skip|cancel|maybe|might|possibly|optional|no|not|never|exclude|without|don.t|won.t|could consider|or|unsure|avoid|existing|current|previous|old|former|later|if possible|used to have|(?:site|app|store|version|website) had|shayad|(?:was|were) thinking|thought (?:of|about)|initially|originally)\b/i.test(
         prior
-      ) || /^\s*(?:or\b|is excluded|is unnecessary|is optional|isn.t|is not|later\b|\?|(?:feature |wala |wali )?(?:nahi|nahin|nhi|mat|hata do|hatao)\b)/i.test(
+      ) || /^\s*(?:or\b|is excluded|is unnecessary|is optional|isn.t|is not|later\b|(?:feature |wala |wali )?(?:nahi|nahin|nhi|mat|hata do|hatao)\b)/i.test(
         after
+      ) || // "An app?" is a doubt. "Can you make an app?" is a request.
+      /^\s*\?/.test(after) && !/\b(?:can|could|would|will) (?:you|u|we|i) (?:please |pls )?(?:make|build|design|create|develop|do|get|have|add|send|give)\b/i.test(
+        prior
       );
       const question = q || (doubt ? "Could you confirm whether \u201C" + quote + "\u201D is in scope for launch?" : "");
       rows.push({
@@ -36771,7 +36777,7 @@ function analyze(raw) {
   );
   add(
     "Deliverable",
-    /\b(?:(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|single|multi)[ -]pages? )?(?:(?:bakery|business|portfolio|e-?commerce|restaurant|company|online|personal|marketing|responsive|mobile|web|shopify|wordpress) )?(?:web ?site|site|landing page|portfolio|store|shop|application|app|dashboard|brochure|flyer|pitch deck|presentation|brand identity|logo|poster|newsletter|web portal|blog|redesign|business cards?|brand kit|resume|web apps?|mobile apps?|wireframes?|prototype|video|report|social media posts?)s?\b(?: for (?:our|my|the) (?:bakery|shop|business|company|restaurant|studio|school|startup|brand))?/gi
+    /\b(?:(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|single|multi)[ -]pages? )?(?:(?:bakery|business|portfolio|e-?commerce|restaurant|company|online|personal|marketing|responsive|mobile|web|shopify|wordpress) )?(?:web ?site|site|landing page|portfolio|store|shop|application|app|dashboard|brochure|flyer|pitch deck|presentation|brand identity|logo|poster|newsletter|web portal|(?<!customer )portal|blog|redesign|business cards?|brand kit|resume|web apps?|mobile apps?|wireframes?|prototype|video|report|social media posts?)s?\b(?: for (?:our|my|the) (?:bakery|shop|business|company|restaurant|studio|school|startup|brand))?/gi
   );
   add(
     "Page scope",
@@ -36787,7 +36793,7 @@ function analyze(raw) {
   );
   add(
     "Feature",
-    /\b(?:loyalty program|customer portal|chat support|wishlist|blog section|membership|multi.language|product filters?|newsletter signup|contact form|contact us form|appointment scheduler|product listings?|reservations?|online orders?|live chat|file uploads?|shopping basket|user accounts?|database|product search|push notifications?|API integration|email alerts?|menu|mobile[- ]friendly|responsive(?: design)?|sign[- ]?up(?: form)?|log[- ]?in|registration|authentication|(?:online )?(?:booking|ordering|payments?)(?: system| gateway)?|shopping cart|cart|checkout|search(?: bar)?|filtering|reviews|maps?|chatbot|whatsapp|analytics|seo|cms|admin panel|social links|dark mode|product catalog(?:ue)?|testimonials|image slider|integration|newsletter form|form|stripe|paypal|razorpay|phonepe|paytm|g ?pay|upi|cod|cash on delivery|net ?banking|order tracking|invoic(?:e|es|ing)|notifications?|reminders?|calendar)\b/gi
+    /\b(?:loyalty program|customer portal|chat support|wishlist|blog section|membership|multi.language|product filters?|newsletter signup|contact form|contact us form|appointment scheduler|product listings?|reservations?|online orders?|live chat|file uploads?|shopping basket|user accounts?|database|product search|push notifications?|API integration|email alerts?|menu|mobile[- ]friendly|responsive(?: design)?|sign[- ]?up(?: form)?|log[- ]?in|registration|authentication|(?:online )?(?:booking|ordering|payments?)(?: system| gateway)?|shopping cart|cart|checkout|search(?: bar)?|filtering|reviews|maps?|chatbot|whatsapp|analytics|seo|cms|admin panel|social links|dark mode|product catalog(?:ue)?|testimonials|image slider|integration|newsletter form|form|stripe|paypal|razorpay|phonepe|paytm|g ?pay|upi|cod|cash on delivery|net ?banking|order tracking|track(?:ing)? (?:their |my |the )?orders?|invoic(?:e|es|ing)|notifications?|reminders?|calendar)\b/gi
   );
   add(
     "Feature",
@@ -36823,7 +36829,7 @@ function analyze(raw) {
   );
   add(
     "Target date",
-    /\b(?:by |before |this )?(?:next (?:month|week|year|weekend)|(?:our )?demo day|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|soon|asap|quickly|urgent(?:ly)?|as soon as possible|end of (?:the )?(?:month|week)|right away|jaldi|jaldi se jaldi|kal tak|agle (?:hafte|mahine|saal)|is (?:hafte|mahine))\b/gi,
+    /\b(?:by |before |this |in |until )?(?:the )?(?:(?:end|start|middle|beginning) of (?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*|(?:january|february|march|april|june|july|august|september|october|november|december)|(?:diwali|deepavali|holi|pongal|eid|christmas|navratri|durga puja|onam|new year|raksha bandhan|ganesh chaturthi|dussehra|valentine.?s day)(?: se pehle)?|weekend|q[1-4]|(?:our |the )?(?:wedding|opening|launch event|festival)|next (?:month|week|year|weekend)|(?:our )?demo day|monday|tuesday|wednesday|thursday|friday|saturday|sunday|tomorrow|soon|asap|quickly|urgent(?:ly)?|as soon as possible|end of (?:the )?(?:month|week)|right away|jaldi|jaldi se jaldi|kal tak|agle (?:hafte|mahine|saal)|is (?:hafte|mahine))\b/gi,
     "What exact date do you want to go live?"
   );
   add(
@@ -36874,7 +36880,7 @@ function analyze(raw) {
     "Deliverable",
     "Platform"
   ]) {
-    const matches = rows.filter((r) => r.key === k);
+    const matches = rows.filter((r) => r.key === k && !aside(raw, r, rows));
     for (const r of matches) {
       const competing = ["Timeline", "Budget"].includes(k) ? new Set(
         matches.map(
@@ -36959,6 +36965,122 @@ function analyze(raw) {
     (x, y) => ["Confirmed", "Unclear", "Missing"].indexOf(x.status) - ["Confirmed", "Unclear", "Missing"].indexOf(y.status) || x.a - y.a
   );
 }
+function clause(raw, r) {
+  const cut = /[.!?\n;।]|,(?=\s*(?:so|but|and|we|i|now|please|ab|need|want|ignore|only|website|ek)\b)|\b(?:but|so|lekin|par)\b/gi;
+  let s = 0;
+  for (const m of raw.slice(0, r.a).matchAll(cut)) s = m.index + m[0].length;
+  const x = raw.slice(r.b).search(new RegExp(cut.source, "i")), e = x < 0 ? raw.length : r.b + x;
+  return {
+    pre: raw.slice(s, r.a),
+    post: raw.slice(r.b, e),
+    cl: raw.slice(s, e)
+  };
+}
+var due = (raw, r) => /^(?:by|before|within|until|due)\b/i.test(r.quote) || /\b(?:deadline|launch|live|ready|need|needed|due|deliver(?:y|ed)?|finish|tak|se pehle)\b/i.test(
+  clause(raw, r).cl
+);
+function aside(raw, r, rows) {
+  if (r.key === "Budget")
+    return PAST.test(clause(raw, r).cl.replace(r.quote, ""));
+  return r.key === "Timeline" && !due(raw, r) && rows.some((x) => x !== r && x.key === "Timeline" && due(raw, x));
+}
+var ASK = /\b(?:need|needs|needed|want|wants|wanted|looking for|send (?:me|us)|give (?:me|us)|make (?:me|us)|require|requires|build|make|create|design|develop|redesign|get us|get me|would like|like to have|please|pls|can you|could you|should|must|add|include|after an?|chahiye|chaiye|chahie|banana|banani|banao|banwana|banwani|bana (?:do|dena|dijiye)|karwana|karwani)\b|चाहिए|बना|बनवा/i;
+var CUE = {
+  Budget: /\b(?:budget|pay|spend|afford|up ?to|max|maximum|within|under|price|tak|total)\b|बजट/i,
+  Timeline: /\b(?:by|before|within|in|deadline|launch(?!ed)|live|ready|need|needed|due|deliver(?:y|ed)?|tak|se pehle|until)\b/i
+};
+var PAST = /\b(?:opened|closed|started|founded|launched|born|birthday|was|were|had|since|exams?|reopens?|married|already|spent|paid|raised|earn|made last|sold|quoted|charged|took|rent|salary|turnover|revenue|worth|per year|a month|ago|cost (?:us|me)|last (?:year|month|time))\b/i;
+var OTHER = /\b(?:(?:[Mm]y|[Oo]ur|[Hh]is|[Hh]er|[Tt]heir|[Aa]|[Tt]he) (?:\w+ )?(?:boss|mom|mum|dad|father|mother|brother|sister|friend|wife|husband|partner|trainer|nephew|cousin|manager|neighbou?r|uncle|aunt)|competitors?|someone|[A-Z][a-z]+ (?:ji )?(?:ka|ki|ke)(?! liye)|[A-Z][a-z]+'s|client of mine)\b/;
+function analyze(raw) {
+  const rows = match(raw).map((r) => ({ ...r }));
+  const asks = ASK.test(raw);
+  for (const r of rows) {
+    if (r.status !== "Confirmed" || r.a < 0 || !["Deliverable", "Feature", "Budget", "Timeline", "Platform"].includes(
+      r.label
+    ))
+      continue;
+    const { pre, post, cl } = clause(raw, r);
+    const extra = (pre + post).trim().split(/\s+/).filter(Boolean).length;
+    let ok = true;
+    if (r.label === "Platform")
+      ok = !asks || ASK.test(cl) || extra <= 2 || /\b(?:support|works? on|runs? on|compatible|using|publish(?:ed)?)\b/i.test(
+        cl
+      );
+    else if (r.label === "Deliverable" || r.label === "Feature") {
+      ok = !asks || ASK.test(cl) || extra <= 2 && !/\b(?:is|are|hai|was)\b/i.test(post);
+      if (OTHER.test(pre) && !/\b(?:and|&) (?:i|we)\b/i.test(pre) && !/\b(?:boss|manager)\b[^,]*\b(?:wants|needs)\b/i.test(pre))
+        ok = false;
+      if (/\b(?:anything but|except|leave out|ignore|not interested in)\b/i.test(
+        pre
+      ))
+        ok = false;
+      if (r.label === "Deliverable" && (/(?<!\b(?:looking|searching|asking) )\bfor (?:my|our|the|a|an|his|her|their) (?:[\w-]+ ){0,3}$/i.test(
+        pre
+      ) && ASK.test(pre) || /\b(?:meri|mere|hamari|hamare|apni|apne) (?:\w+ ){0,2}$/i.test(
+        pre
+      ) && /^ (?:\w+ )?ke liye/i.test(post) || /^ (?:launch party|company|agency|studio)\b/i.test(post) || /\b(?:last|old|previous|for my last|last (?:year|month)['’]s) $/i.test(
+        pre
+      )))
+        ok = false;
+    } else
+      ok = !PAST.test(cl.replace(r.quote, "")) && !aside(raw, r, rows) && (CUE[r.label].test(cl) || ASK.test(cl) || extra <= 2);
+    if (!ok) {
+      r.status = "Unclear";
+      r.question = "Is \u201C" + r.quote + "\u201D part of this project?";
+    }
+  }
+  return rows;
+}
+
+// src/hinglish.ts
+var pairs = {
+  "Could you share a reference that shows the look and feel you want?": "Aapko jaisa design chahiye, uska koi example bhej sakte hain?",
+  "How long should the final cut be?": "Final video kitni lambi honi chahiye?",
+  "How many products and variants must be ready at launch?": "Launch ke time kitne products aur variants ready hone chahiye?",
+  "How will orders be delivered or collected?": "Orders deliver honge ya customer khud pickup karega?",
+  "Should customers just view the menu or also order online?": "Customer sirf menu dekhenge ya online order bhi karenge?",
+  "What aspect ratios and resolutions do you need?": "Video kis size aur quality mein chahiye?",
+  "What budget range should we work within?": "Aapka budget kitne se kitne tak hai?",
+  "What exact date do you want to go live?": "Kis date ko live karna hai?",
+  "What exact date should we plan for?": "Kaam kis date tak chahiye?",
+  "What should people be able to do with the finished product?": "Banne ke baad log isme kya kya kar sakein?",
+  "What should we deliver at the end of this project?": "Project ke end mein aapko kya kya chahiye?",
+  "Where should form submissions go?": "Form bharne par details kahan aani chahiye?",
+  "Where will the brand be used and which rights need to transfer?": "Brand kahan use hoga, aur kaunse rights aapko chahiye?",
+  "Which amount is the agreed budget?": "Final budget kaunsa hai?",
+  "Which date is the final launch deadline?": "Final launch date kaunsi hai?",
+  "Which devices and browsers must we support?": "Kaunse phone, computer aur browser par chalna chahiye?",
+  "Which operating systems and versions should we support?": "Android, iPhone ya dono? Kaunse version tak?",
+  "Which page count should we use for the quote?": "Quote ke liye kitne pages maane?",
+  "Which pages or screens should we include?": "Kaunse pages ya screens chahiye?",
+  "Which parts are essential for launch, and what can wait?": "Launch ke liye kya zaroori hai, aur kya baad mein ho sakta hai?",
+  "Which provider should process payments?": "Payment kisse lena hai: Razorpay, PhonePe ya koi aur?",
+  "Which requirement applies?": "Inme se kaunsi baat sahi hai?",
+  "Which vector, print and digital file formats do you need?": "Files kis format mein chahiye, print ke liye aur online ke liye?",
+  "Who approves the final work, and what checks must it pass?": "Final kaam kaun approve karega, aur kya kya check karega?",
+  "Who will arrange hosting and domain access?": "Hosting aur domain ka intezaam kaun karega?",
+  "Who will submit the app and provide publisher access?": "App store par app kaun daalega, aur account access kaun dega?",
+  "Who will supply the final text?": "Final text kaun dega?",
+  "Who will supply the text, images and brand assets?": "Text, photos aur logo kaun dega?"
+};
+var patterns = [
+  [
+    /^Could you confirm whether “(.+)” is in scope for launch\?$/,
+    "\u201C$1\u201D launch mein chahiye ya nahi?"
+  ],
+  [/^Is “(.+)” part of this project\?$/, "Kya \u201C$1\u201D isi project ka hissa hai?"],
+  [
+    /^Should we include “(.+)” in the final scope\?$/,
+    "Kya \u201C$1\u201D final kaam mein rakhna hai?"
+  ],
+  [/^Could you clarify “(.+)”\?$/, "\u201C$1\u201D ko thoda aur samjha sakte hain?"]
+];
+function hinglish(question) {
+  if (pairs[question]) return pairs[question];
+  for (const [re, to] of patterns)
+    if (re.test(question)) return question.replace(re, to);
+  return question;
+}
 
 // src/model.ts
 var tabs = [
@@ -36967,7 +37089,12 @@ var tabs = [
   "Checklist",
   "Questions"
 ];
-var tones = ["Concise chat", "Polite email", "Markdown"];
+var tones = [
+  "Concise chat",
+  "Polite email",
+  "Markdown",
+  "Hinglish questions"
+];
 function build(messages2, rows = analyze(messages2.join("\n\n"))) {
   const active = rows.filter((r) => !r.resolved);
   const facts = active.filter((r) => r.status === "Confirmed");
@@ -36995,6 +37122,8 @@ function build(messages2, rows = analyze(messages2.join("\n\n"))) {
       (r) => r.label + (r.quote ? " (\u201C" + r.quote + "\u201D)" : "") + " \u2014 To be confirmed"
     ).join("\n") || "Review with the client."
   };
+  const no = [...new Set(rows.filter((r) => r.out).map((r) => r.quote))];
+  if (no.length) fields["Not included"] = no.join(" \xB7 ");
   const list = [
     .../* @__PURE__ */ new Set([
       ...facts.filter(
@@ -37021,7 +37150,7 @@ function build(messages2, rows = analyze(messages2.join("\n\n"))) {
   return { title: "", messages: messages2, rows, fields, list, questions, dirty: false };
 }
 function format(s, tone, tab) {
-  const md = tone === tones[2], mail = tone === tones[1];
+  const md = tone === tones[2], mail = tone === tones[1], hi = tone === tones[3];
   const sections = [
     [
       s.title ? "Project brief \u2014 " + s.title : "Project brief",
@@ -37035,7 +37164,9 @@ function format(s, tone, tab) {
     ],
     [
       "Client questions",
-      s.questions.filter((x) => x.checked && x.text.trim()).sort((a, b) => a.p - b.p).map((x, i) => i + 1 + ". " + (mail ? "" : "[P" + x.p + "] ") + x.text).join("\n")
+      s.questions.filter((x) => x.checked && x.text.trim()).sort((a, b) => a.p - b.p).map(
+        (x, i) => i + 1 + ". " + (mail || hi ? "" : "[P" + x.p + "] ") + (hi ? hinglish(x.text) : x.text)
+      ).join("\n")
     ]
   ];
   const body = sections.filter(([, text], i) => text && (!tab || tabs[i + 1] === tab)).map(([k, v]) => (md ? "## " : "") + k + "\n\n" + v).join("\n\n");
@@ -37141,9 +37272,25 @@ function review(messages2, preset = "General", title = "", previous = []) {
   for (const x of previous)
     if (x.added && !x.resolved && raw.slice(x.a, x.b) === x.quote && !rows.some((r) => r.a >= 0 && x.a < r.b && x.b > r.a))
       rows.push(x);
-  const result = build(messages2, rows);
+  const out = previous.filter((x) => x.out && raw.slice(x.a, x.b) === x.quote);
+  rows = rows.map(
+    (r) => out.some((x) => x.a < r.b && x.b > r.a) ? { ...r, out: true, resolved: true } : r
+  );
+  const result = build(messages2, settle2(rows));
   result.title = title;
   return result;
+}
+function settle2(rows) {
+  const needs = {
+    "Form destination": /form|sign.?up/i,
+    "Menu interaction": /menu/i
+  };
+  return rows.map((r) => {
+    const re = r.status === "Missing" && needs[r.label];
+    if (!re) return r;
+    const gone = rows.some((x) => x.out && re.test(x.quote)) && !rows.some((x) => !x.resolved && x.quote && re.test(x.quote));
+    return gone === !!r.resolved ? r : { ...r, resolved: gone };
+  });
 }
 var uuid3 = () => crypto.randomUUID();
 function create(r, preset = "General") {
@@ -37286,7 +37433,12 @@ function report(p) {
 }
 
 // src/transfer.ts
-var stamp = /^\u200e?\[?(\d{1,4}[\/.-]\d{1,2}[\/.-]\d{1,4}),? +(\d{1,2}[:.]\d{2}(?:[:.]\d{2})?(?:[\s\u202f\u00a0]?[ap]\.?m\.?)?)\]?(?: -)? /i;
+var day = String.raw`\d{1,4}[\/.-]\d{1,2}(?:[\/.-]\d{1,4})?`;
+var clock = String.raw`\d{1,2}[:.]\d{2}(?:[:.]\d{2})?(?:[\s\u202f\u00a0]?[ap]\.?m\.?)?`;
+var stamp = new RegExp(
+  String.raw`^\u200e?(?:\[?${day},? +${clock}\]?(?: -)? |\[${clock}, ${day}\] )`,
+  "i"
+);
 var system = /end-to-end encrypted|<media omitted>|(?:image|video|audio|sticker|document) omitted|this message was deleted|you deleted this message|missed (?:voice|video) call/i;
 function parseChat(raw) {
   const out = [];

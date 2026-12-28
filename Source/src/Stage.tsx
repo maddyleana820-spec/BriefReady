@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { RotateCcw, RotateCw } from "lucide-react";
-import type { Finding } from "./analyze";
+import { shown, type Finding } from "./analyze";
 import { Desk, FinishPicker, finishes, initialFinish } from "./Desk";
 import { tabs, type Tab } from "./model";
 import { nameFile } from "./room";
@@ -105,7 +105,7 @@ export function Stage({
         role="img"
         aria-label={
           files.length
-            ? `Your project as a stack of files: ${count("Confirmed")} confirmed, ${count("Unclear")} unclear, ${count("Missing")} missing. Scope audit lists the same findings.`
+            ? `Your project as a stack of files: ${count("Confirmed")} confirmed, ${count("Unclear")} unclear, ${count("Missing")} not found. Scope audit lists the same findings.`
             : "An empty stack of files, waiting for a request."
         }
       />
@@ -119,7 +119,7 @@ export function Stage({
           }}
         >
           <strong>
-            {over.label}: {over.status.toLowerCase()}
+            {over.label}: {shown(over.status).toLowerCase()}
           </strong>
           {over.quote ? "“" + over.quote + "”" : over.question}
         </div>

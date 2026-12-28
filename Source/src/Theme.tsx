@@ -46,7 +46,7 @@ function pour(
   let changed = false;
   const start = performance.now();
   const draw = (now: number) => {
-    const t = (now - start) / 2540;
+    const t = (now - start) / 1000;
     if (!changed && t >= 0.59) {
       changed = true;
       apply();

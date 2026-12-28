@@ -6,6 +6,7 @@ import {
   facts,
   starters,
   uncovered,
+  type Doubt,
   type Hint,
   type Reply,
 } from "./helper";
@@ -25,11 +26,14 @@ const saved = () => {
 export function Chat({
   p,
   add,
+  doubt,
   say,
 }: {
   p: Project;
   /** Adds a detail to the review. False when it was not possible. */
   add: (h: Hint) => boolean;
+  /** Turns a confirmed detail back into a question. */
+  doubt: (quote: string) => boolean;
   say: (v: string) => void;
 }) {
   const [open, show] = useState(false),
@@ -71,9 +75,19 @@ export function Chat({
     const body = { messages: p.review.messages, facts: facts(p) };
     try {
       if (q === starters[1]) {
-        const r = await api<{ off?: boolean; items?: Hint[] }>("find", body);
+        const r = await api<{
+          off?: boolean;
+          items?: Hint[];
+          doubts?: Doubt[];
+        }>("find", body);
         if (!r.items) throw Error();
         const known = uncovered(p);
+        const doubts = (r.doubts || []).filter((d) =>
+          p.review.rows.some(
+            (x) =>
+              !x.resolved && x.status === "Confirmed" && x.quote === d.quote,
+          ),
+        );
         put({
           from: "ai",
           answer: r.items.length
@@ -83,6 +97,7 @@ export function Chat({
               : "Claude found nothing the rules missed.",
           quotes: r.items.length ? [] : known.map((x) => x.quote),
           hints: r.items,
+          doubts,
         });
       } else {
         const r = await api<{ off?: boolean } & Reply>("chat", {
@@ -120,6 +135,8 @@ export function Chat({
       <button
         ref={opener}
         className="chat-open"
+        aria-label="Ask about this project"
+        title="Ask about this project"
         aria-expanded={open}
         onClick={() => show(!open)}
       >
@@ -184,6 +201,35 @@ export function Chat({
                       }}
                     >
                       <Plus /> Add
+                    </button>
+                  </div>
+                ))}
+                {!!e.doubts?.length && (
+                  <p>Claude is not sure the client asked for these:</p>
+                )}
+                {e.doubts?.map((d) => (
+                  <div className="hint-row" key={d.quote}>
+                    <span>
+                      “{d.quote}”<small>{d.reason}</small>
+                    </span>
+                    <button
+                      className="btn"
+                      aria-label={"Mark “" + d.quote + "” unclear"}
+                      onClick={() => {
+                        if (!doubt(d.quote)) return;
+                        set((l) =>
+                          l.map((x, j) =>
+                            i === j
+                              ? {
+                                  ...x,
+                                  doubts: x.doubts?.filter((y) => y !== d),
+                                }
+                              : x,
+                          ),
+                        );
+                      }}
+                    >
+                      Mark unclear
                     </button>
                   </div>
                 ))}

@@ -6,27 +6,40 @@ export async function downloadBrief(p: Project, index?: number) {
   const doc = await PDFDocument.create();
   const normal = await doc.embedFont(StandardFonts.Helvetica);
   const bold = await doc.embedFont(StandardFonts.HelveticaBold);
-  const navy = rgb(0.08, 0.16, 0.29),
-    blue = rgb(0.13, 0.35, 0.82),
-    muted = rgb(0.32, 0.39, 0.51),
-    rule = rgb(0.84, 0.89, 0.97);
+  // The site's own ink, copper and stone.
+  const navy = rgb(0.07, 0.07, 0.07),
+    blue = rgb(0.56, 0.29, 0.12),
+    muted = rgb(0.4, 0.39, 0.37),
+    rule = rgb(0.85, 0.84, 0.82);
   const title = nameOf(p.review);
   doc.setTitle(title);
   doc.setCreator("BriefReady");
   const canvas = document.createElement("canvas"),
     ctx = canvas.getContext("2d")!;
   const width = 495;
+  const letters = new Intl.Segmenter();
   let page: PDFPage,
     y = 0;
   function newPage() {
     page = doc.addPage([595, 842]);
     y = 744;
+    // The stacked mark from the site.
+    for (const [i, tone] of [
+      rgb(0.54, 0.27, 0.1),
+      rgb(0.69, 0.37, 0.17),
+      rgb(0.81, 0.5, 0.28),
+    ].entries())
+      page.drawSvgPath("M0 4 L10 0 L20 4 L10 8 Z", {
+        x: 50,
+        y: 793 + i * 4,
+        color: tone,
+      });
     page.drawText("BriefReady", {
-      x: 50,
-      y: 785,
+      x: 78,
+      y: 786,
       font: bold,
-      size: 19,
-      color: blue,
+      size: 17,
+      color: navy,
     });
     page.drawText(index === undefined ? "PROJECT BRIEF" : "CHANGE REPORT", {
       x: 452,
@@ -82,7 +95,7 @@ export async function downloadBrief(p: Project, index?: number) {
         canvas.width = width * 3;
         canvas.height = Math.ceil(line * 3);
         ctx.scale(3, 3);
-        ctx.fillStyle = "#192d4c";
+        ctx.fillStyle = `rgb(${[color.red, color.green, color.blue].map((v) => Math.round(v * 255)).join()})`;
         ctx.font = family;
         ctx.fillText(s, 0, size * 1.08, width);
         const image = await doc.embedPng(canvas.toDataURL());
@@ -100,7 +113,8 @@ export async function downloadBrief(p: Project, index?: number) {
         }
         if (part) await paint(part);
         part = "";
-        for (const c of word) {
+        // Whole characters, so Hindi vowel signs and emoji are never split.
+        for (const { segment: c } of letters.segment(word)) {
           if (measure(part + c) > width) {
             await paint(part);
             part = "";
@@ -229,6 +243,13 @@ export async function downloadBrief(p: Project, index?: number) {
           `${x.text}: ${plain(rupees(extraTotal(x)))}, ${x.decision ? (x.decision.ok ? "approved by " : "declined by ") + x.decision.name : "waiting for the client"}`,
         );
     }
+    if (p.paid?.length) {
+      await section("Payments received");
+      for (const x of p.paid)
+        await text(
+          `${x.name}: ${plain(rupees(x.amount))}, marked received on ${new Date(x.at).toLocaleDateString()}`,
+        );
+    }
     if (p.approval) {
       room(90);
       await section("Approval record");
@@ -257,7 +278,7 @@ export async function downloadBrief(p: Project, index?: number) {
   );
   a.download =
     "BriefReady-" +
-    title.replace(/[^a-z0-9_-]+/gi, "-").slice(0, 55) +
+    [...title.replace(/[^\p{L}\p{M}\p{N}_-]+/gu, "-")].slice(0, 55).join("") +
     (index === undefined ? "-v" : "-changes-v" + (index + 1) + "-to-v") +
     (p.versions.length + 1) +
     ".pdf";

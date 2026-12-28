@@ -15,13 +15,20 @@ BriefReady helps freelancers turn informal client requests into an editable brie
 - **3D home page.** The site opens on a shelf with one stack per project. Drag, use the arrows or select a stack to bring it forward, then open it. Below are the totals and a searchable list, which also work without WebGL. An almost empty shelf is filled with samples that are saved only if opened (src/Home.tsx, src/shelf.ts).
 - **3D project stack.** Every finding is a file in a real 3D scene (three.js): solid when confirmed, crooked when unclear, an outline when missing. Drag to turn it, select a file to open that finding, and change tabs to rearrange it. It draws only while something moves, follows the reduced-motion setting, and falls back to the drawn folder without WebGL.
 - **MCP on the website.** The hosted site has its own MCP address at /mcp with four read-only tools. It needs no account, database or local program. Connect AI in the top bar shows the address and makes a live call. The same tools also run locally from mcp.cjs. See mcp/ and the repository README.
-- **Quotes.** Price the confirmed work, add GST and split it into payments. The client approves the brief and the prices together, so the signed receipt covers both. An optional UPI code opens the client's own UPI app. BriefReady never handles money and does not know if a payment was made (src/quote.ts, src/QuoteTool.tsx).
+- **Quotes.** Price the confirmed work, add GST and split it into payments. The client approves the brief and the prices together, so the signed receipt covers both. The client can scan a UPI code or copy the UPI ID. BriefReady never handles money and does not know if a payment was made (src/quote.ts, src/QuoteTool.tsx).
 - **Paid changes.** Work added after approval gets its own price and extra days. The client approves or declines it on the same private page, with its own signed receipt.
 - **Live client room.** The client's page shows the same 3D stack. A file turns solid when they answer its question, and the freelancer's stack follows within a few seconds. Unsent words are not shared, only which questions are filled in (src/room.ts).
 - **3D timeline.** History has a slider that replays the project from the first message to now.
 - **Ask.** A chat answers questions about the open project from the built-in rules and lists phrases no finding covers, such as “diet plan section”, so they can be added. Claude AI can be switched on by the site owner, and each user then has to turn it on. AI quotes are dropped unless the client wrote those exact words (src/helper.ts, cloud/ai.ts).
 - **Voice.** Speak a request or an answer in English or Hindi with the browser's speech recognition. The browser may use its own online service. Recorded WhatsApp voice files are not supported.
 - **Backup.** Download and restore the whole project library.
+- **Try it as the client.** `#demo` shows the freelancer and the client side by side on a real link, with no sign-in (src/TryIt.tsx, src/demo.ts).
+- **Not wanted.** Take something out of the work and the questions. The brief lists it as not included.
+- **Pasted chats.** Paste a WhatsApp chat and choose which person is the client.
+- **Client page.** Questions come first, in English or Hinglish, with a progress bar, one language choice for the microphone and your business name.
+- **Follow-up.** See when the client opened the link, send a reminder, and record which payments arrived.
+- **Accuracy page.** The rules run on 30 unseen messages and every mistake is listed (benchmark/fresh.ts).
+- **Fewer wrong confirmations.** Things the client only mentions, such as an old site or another person's app, are now usually marked unclear.
 
 ## Run the demo
 
@@ -29,7 +36,7 @@ Open index.html in the repository root in Edge or Chrome. This is a complete, of
 
 ## 90-second judge walkthrough
 
-1. Open the bakery example. Select “clean” and explain why style is uncertain. Select the contact form finding to locate its exact source. Choose Missing to show the unresolved menu behavior and form destination.
+1. Open the bakery example. Select “clean” and explain why style is uncertain. Select the contact form finding to locate its exact source. Choose Not found to show the unresolved menu behavior and form destination.
 2. Show “To be confirmed” under Timeline in Draft brief. Choose Add client reply and paste this fictional answer.
 
 > The menu is view-only. Send form submissions to hello@example.com. Launch by January 12, 2027. Budget is $2500. We will provide copy.
@@ -62,9 +69,10 @@ Codex generated these additions using React, TypeScript and pdf-lib. Run node to
 
 ## Source and deployment
 
-Use Node.js 24 with npm. From the repository root run the following commands.
+Use Node.js 24 with npm. Start in the folder that contains this README.
 
 ```sh
+cd Source   # from the repository root
 npm ci
 npm test
 npm run build
@@ -85,42 +93,15 @@ The production artifact is dist/index.html. It contains the scripts, styles, ico
 
 ## Validation and limits
 
-All 71 Vitest cases passed in the finals development run. A second Edge run covered quotes, paid changes, the live room, the timeline, Ask and voice with a simulated microphone and a stand-in AI. Real Claude replies, a real microphone and real UPI payments were not part of that run. An Edge run with two signed-in browsers and a phone-sized client checked sign-up with 2FA, sync, client answers, a turned-off link, approval, receipt verification and PDF export against a local copy of the backend.
-
-The benchmark in benchmark/ has 34 labelled messages (24 English, 10 Hinglish or Hindi). The rules find 89 of 91 English facts and 36 of 38 Hinglish or Hindi facts. The Round 2 rules found 60 and 22. **These messages were written for this project with AI help and the rules were tuned while using them, so this is a regression check, not a measure of real-world accuracy.** Run node benchmark/run.ts to repeat it.
-
-Earlier Round 2 checks follow. An automated Edge run checked navigation, reply updates, undo, restoring saved edits, checklist toggles, clipboard API success feedback, downloaded Markdown contents, clearing and new input. All four tabs passed page width checks at 360, 768, 900 and 1280 CSS pixels. Clipboard feedback checks API success without reading the system clipboard. The phone layout was checked in emulation. These are software tests. No human testing results are claimed.
+See ../docs/TESTING.md for what was tested, the accuracy numbers and what was not tested.
 
 Known limits: other languages are not supported. There is no live co-editing; sync takes a few seconds and one account is used per workspace. Approval receipts prove the wording and time, not who typed the name. WhatsApp and Gmail open a message for you to send; BriefReady does not read or send messages itself. There is no password reset. Guest projects still live in one browser, so use an account or a backup.
 
 The rules can miss unfamiliar phrasing, confuse distinct milestones and fail to interpret complex negation. Dates are matched as text. Quote matching verifies the wording, not the interpretation. Verify the draft manually. Changes to a quote status rebuild the output but do not recompute every related gap. Reply analysis can replace edits. Future work includes field-level merges and evaluating more real requests with consent.
 
-## Before submitting
+## AI disclosure
 
-Verify the organizer's build window and AI rules. Publish eligible source and truthful history to a judge-accessible repository or obtain approval for an alternative. Test access from a signed-out session. No hosting or repository publication is included here.
-
-**AI disclosure draft** — OpenAI Codex adapted the previous AI-assisted vanilla JavaScript prototype and generated the React interface, local analysis rules, export logic, test scripts and documentation using the event problem statement and the Tech Solverzz Round 1 plan. Codex ran automated tests and revised conflict handling. Claude Code (Anthropic) wrote the finals changes listed at the top, including the rules, hosted backend, client page, tests and benchmark messages. Add any other assistance and describe your own subsequent work accurately.
-
-### Contribution log to complete
-
-These are planned roles from Round 1. Record only work each member actually carried out and attach evidence.
-
-| Member                | Planned area         | Actual contribution and evidence |
-| --------------------- | -------------------- | -------------------------------- |
-| S Leana Gowri Shankar | Lead and UI          | Pending                          |
-| V. Kumaragurubaran    | Extraction           | Pending                          |
-| Naga Dharshini        | Design               | Pending                          |
-| Levin E               | State and export     | Pending                          |
-| Nethra P              | Research             | Pending                          |
-| C Kishothadaman       | Documentation and QA | Pending                          |
-
-### Usability test sheet
-
-Ask 3–5 consenting freelancers or student teams to use fictional messages. Ask each to identify an unsupported assumption, find the original quote, add a deadline and copy a client message without coaching. Time the task and ask which status they found least clear. Capture one row per session.
-
-| Anonymous ID / date | Time | Tasks completed | Misclassification or friction | Feedback with consent | Change and retest |
-| ------------------- | ---- | --------------- | ----------------------------- | --------------------- | ----------------- |
-|                     |      |                 |                               |                       |                   |
+OpenAI Codex adapted the previous AI-assisted vanilla JavaScript prototype and generated the React interface, local analysis rules, export logic, test scripts and documentation using the event problem statement and the Tech Solverzz Round 1 plan. Codex ran automated tests and revised conflict handling. Claude Code (Anthropic) wrote the finals changes listed at the top, including the rules, hosted backend, client page, tests and benchmark messages. The unseen accuracy messages and the Hinglish questions were also written by AI.
 
 ## Theme switch
 
@@ -137,7 +118,9 @@ Existing guest storage keys and account data are retained for compatibility.
 
 The layout follows Lumora, a free template from GetLayers (getlayers.ai) licensed for commercial use. Its written design guide was adapted to BriefReady in src/lumora.css; no template code, images or source files are included. The full-width hero, oversized name, pill buttons, dark numbers panel, ruled rows, counting intro and full-screen menu come from that guide.
 
-Moving the mouse over the hero wipes the surface away and shows the client's original message underneath (src/Reveal.tsx). The four big tabs, the status pills and the 3D files share one code: black is confirmed, orange is unclear, a dashed or plain outline is missing.
+The four big tabs, the status pills and the 3D files share one code: black is confirmed, orange is unclear, a dashed or plain outline is missing.
+
+Three smaller mouse effects live in src/Mouse.tsx: main buttons lean towards the mouse, card edges catch a copper light, and a click throws a few sheets of paper. The giant background words are made of dots that scatter from the mouse and spring back (src/Watermark.tsx). They follow the same rules: mouse only, off with reduced motion, and idle when nothing moves.
 
 Select one of the four swatches below the stack to choose the file colour. The finish is a local display preference, separate from project content. Use Show annotations beneath the original request to display solid and dashed underlines.
 

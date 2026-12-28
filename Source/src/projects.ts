@@ -116,9 +116,47 @@ export function review(
       !rows.some((r) => r.a >= 0 && x.a < r.b && x.b > r.a)
     )
       rows.push(x);
-  const result = build(messages, rows);
+  // "Not wanted" stays with the exact words it was set on. A new mention is new.
+  const out = previous.filter((x) => x.out && raw.slice(x.a, x.b) === x.quote);
+  rows = rows.map((r) =>
+    out.some((x) => x.a < r.b && x.b > r.a)
+      ? { ...r, out: true, resolved: true }
+      : r,
+  );
+  const result = build(messages, settle(rows));
   result.title = title;
   return result;
+}
+/** Questions about a form or menu make no sense once that work is not wanted. */
+function settle(rows: Finding[]) {
+  const needs: Record<string, RegExp> = {
+    "Form destination": /form|sign.?up/i,
+    "Menu interaction": /menu/i,
+  };
+  return rows.map((r) => {
+    const re = r.status === "Missing" && needs[r.label];
+    if (!re) return r;
+    const gone =
+      rows.some((x) => x.out && re.test(x.quote)) &&
+      !rows.some((x) => !x.resolved && x.quote && re.test(x.quote));
+    return gone === !!r.resolved ? r : { ...r, resolved: gone };
+  });
+}
+/** Take work out of the project, or put it back. Every mention of the same words follows. */
+export function wanted(r: Review, i: number, yes: boolean) {
+  const words = norm(r.rows[i].quote);
+  const next = build(
+    r.messages,
+    settle(
+      r.rows.map((x) =>
+        x.quote && norm(x.quote) === words && !!x.out === yes
+          ? { ...x, out: !yes, resolved: !yes }
+          : x,
+      ),
+    ),
+  );
+  next.title = r.title;
+  return next;
 }
 export type Approval = {
   name: string;
@@ -127,7 +165,14 @@ export type Approval = {
   at: string;
   receipt?: string;
 };
-export type Link = { token: string; brief: string; applied?: string };
+export type Link = {
+  token: string;
+  brief: string;
+  applied?: string;
+  /** The business name the client's page shows now. */
+  by?: string;
+};
+export type Payment = { name: string; amount: number; at: string };
 export type Revision = {
   review: Review;
   preset: Preset;
@@ -141,6 +186,8 @@ export type Project = Revision & {
   versions: Version[];
   share?: Link;
   extras?: Extra[];
+  /** Payments the freelancer says have arrived. */
+  paid?: Payment[];
 };
 export type Book = { active: string; projects: Project[] };
 export const uuid = () => crypto.randomUUID();
@@ -158,9 +205,31 @@ export function nameOf(r: Review) {
     Object.keys(samples).find(
       (_, i) => Object.values(samples)[i] === r.messages[0],
     ) ||
-    r.messages[0]?.slice(0, 52) ||
+    guess(r) ||
+    [...(r.messages[0] || "")].slice(0, 52).join("") ||
     "Untitled project"
   );
+}
+const trades =
+  /\b(gym|bakery|caf[eé]|coffee shop|restaurant|salon|spa|clinic|hospital|dentist|school|college|coaching (?:centre|center|classes)|tuition|boutique|jewellery|flower shop|print shop|medical shop|grocery|hotel|homestay|travel agency|photography|studio|yoga|wedding|ngo|temple|farm|library|canteen|law firm|real estate|startup|dance academy|cricket academy|kirana)\b/i;
+/** A short name from the client's own words, such as "Gym app". */
+function guess(r: Review) {
+  const work = r.rows.find(
+    (x) => x.label === "Deliverable" && !x.resolved && x.quote,
+  );
+  if (!work) return "";
+  const what = work.quote
+    .replace(
+      /^(?:\d+|one|two|three|four|five|six|seven|eight|nine|ten|single|multi)[ -]pages? /i,
+      "",
+    )
+    .replace(/ for (?:our|my|the) /i, ", ");
+  const [, trade = ""] = r.messages[0]?.match(trades) || [];
+  const name =
+    trade && !what.toLowerCase().includes(trade.toLowerCase())
+      ? trade + " " + what
+      : what;
+  return name[0].toUpperCase() + name.slice(1);
 }
 export function snapshot(p: Project, reason: string): Version {
   const { review, preset, approval, quote, time } = p;
