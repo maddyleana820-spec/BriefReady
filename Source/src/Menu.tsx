@@ -1,17 +1,21 @@
 import { useEffect, useRef, useState } from "react";
 import { AlignJustify, X } from "lucide-react";
 import { FoldMark } from "./Desk";
+import { MotionButton } from "./Motion";
 import { tabs, type Tab } from "./model";
 
 /** Full-screen menu. A native dialog keeps focus inside and closes on Escape. */
 export function Menu({
   home,
+  mail,
   counts,
   view,
   open,
 }: {
   /** Undefined when already there. */
   home?: () => void;
+  /** Gmail is set up on this site. */
+  mail: boolean;
   /** Undefined when there is no request to review yet. */
   counts?: Record<Tab, string>;
   view: (tab: Tab) => void;
@@ -38,8 +42,17 @@ export function Menu({
         ])
       : []),
     ["Projects", "Switch or compare briefs", () => open("Projects")],
-    ["Connect AI", "Use the checks in Claude", () => open("Connect AI")],
-    ["How it works", "Tips, motion and licenses", () => open("How it works")],
+    ["Ask Briefly", "Your brief assistant", () => open("Ask Briefly")],
+    ...(mail
+      ? [
+          [
+            "Connect Gmail",
+            "Turn a client’s email into a brief",
+            () => open("Connect Gmail"),
+          ] as [string, string, () => void],
+        ]
+      : []),
+    ["How it works", "Tips, accuracy and licenses", () => open("How it works")],
   ];
   return (
     <>
@@ -64,10 +77,13 @@ export function Menu({
               <FoldMark />
               BriefReady
             </div>
-            <button onClick={() => ref.current?.close()}>
-              <X />
-              Close
-            </button>
+            <div className="menu-tools">
+              <MotionButton label />
+              <button onClick={() => ref.current?.close()}>
+                <X />
+                Close
+              </button>
+            </div>
           </div>
           <ul>
             {items.map(([name, note, act], i) => (

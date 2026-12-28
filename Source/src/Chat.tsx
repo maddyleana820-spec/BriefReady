@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from "react";
-import { MessageCircleQuestion, Plus, SendHorizontal, X } from "lucide-react";
+import { ArrowUpRight, Plus, SendHorizontal, Sparkles, X } from "lucide-react";
 import { api, hosted } from "./Account";
 import {
-  answer,
   facts,
   starters,
   uncovered,
@@ -10,9 +9,10 @@ import {
   type Hint,
   type Reply,
 } from "./helper";
+import { firsts, hello, pasted, reply, type Said } from "./briefly";
 import { nameOf, type Project } from "./projects";
 import { Voice } from "./Voice";
-type Entry = Reply & { from: "you" | "rules" | "ai" };
+type Entry = Said & { from: "you" | "rules" | "ai" };
 const choice = "briefready.ai";
 const saved = () => {
   try {
@@ -22,34 +22,41 @@ const saved = () => {
   }
 };
 
-/** Ask about the open project. Rules answer by default; Claude is opt-in. */
+/** Briefly, the website's own assistant. Rules answer by default; Claude is opt-in. */
 export function Chat({
   p,
+  open,
+  show,
+  go,
   add,
   doubt,
   say,
 }: {
   p: Project;
+  open: boolean;
+  show: (v: boolean) => void;
+  /** Opens one of the website's tools. */
+  go: (action: string, text?: string) => void;
   /** Adds a detail to the review. False when it was not possible. */
   add: (h: Hint) => boolean;
   /** Turns a confirmed detail back into a question. */
   doubt: (quote: string) => boolean;
   say: (v: string) => void;
 }) {
-  const [open, show] = useState(false),
-    [able, allow] = useState(false),
+  const [able, allow] = useState(false),
     [ai, use] = useState(saved),
     [text, write] = useState(""),
     [busy, wait] = useState(false),
     [log, set] = useState<Entry[]>([]);
   const end = useRef<HTMLDivElement>(null),
     box = useRef<HTMLTextAreaElement>(null),
-    opener = useRef<HTMLButtonElement>(null),
+    opener = useRef<HTMLElement | null>(null),
     project = useRef(p.id);
   project.current = p.id;
   useEffect(() => set([]), [p.id]);
   useEffect(() => {
     if (!open) return;
+    opener.current = document.activeElement as HTMLElement | null;
     box.current?.focus();
     if (hosted)
       api<{ on: boolean }>("ai").then(
@@ -70,7 +77,8 @@ export function Chat({
       if (project.current === p.id) set((l) => [...l, e]);
     };
     put({ from: "you", answer: q.trim(), quotes: [] });
-    if (!smart || !has) return put({ from: "rules", ...answer(q, p) });
+    if (!smart || !has || pasted(q))
+      return put({ from: "rules", ...reply(q, p) });
     wait(true);
     const body = { messages: p.review.messages, facts: facts(p) };
     try {
@@ -113,7 +121,7 @@ export function Chat({
       }
     } catch (e) {
       const why = e instanceof Error && e.message;
-      const r = answer(q, p);
+      const r = reply(q, p);
       put({
         ...r,
         from: "rules",
@@ -128,49 +136,47 @@ export function Chat({
   }
   function close() {
     show(false);
-    opener.current?.focus();
+    // The side button is hidden until the chat is gone.
+    requestAnimationFrame(() => opener.current?.focus());
   }
   return (
     <>
       <button
-        ref={opener}
         className="chat-open"
-        aria-label="Ask about this project"
-        title="Ask about this project"
+        aria-label="Ask Briefly"
+        title="Ask Briefly"
         aria-expanded={open}
         onClick={() => show(!open)}
       >
-        <MessageCircleQuestion />
-        <span>Ask</span>
+        <Sparkles />
+        <span>Ask Briefly</span>
       </button>
       {open && (
         <section
           className="chat"
           role="dialog"
-          aria-label="Ask about this project"
+          aria-label="Ask Briefly"
           onKeyDown={(e) => e.key === "Escape" && close()}
         >
           <div className="row">
             <div>
-              <h2>Ask BriefReady</h2>
-              <small>{has ? nameOf(p.review) : "No project open"}</small>
+              <h2>Ask Briefly</h2>
+              <small>{has ? nameOf(p.review) : "Your brief assistant"}</small>
             </div>
             <button aria-label="Close chat" onClick={close}>
               <X />
             </button>
           </div>
           <div className="chat-log" role="log" tabIndex={0} aria-label="Chat">
-            {!log.length && (
-              <p>
-                Ask about this client’s messages. Every quote comes from their
-                own words.
-              </p>
-            )}
+            <div className="bubble rules">
+              <small>Briefly</small>
+              <p>{hello(p)}</p>
+            </div>
             {log.map((e, i) => (
               <div key={i} className={"bubble " + e.from}>
                 {e.from !== "you" && (
                   <small>
-                    {e.from === "ai" ? "Claude AI" : "Built-in rules"}
+                    {e.from === "ai" ? "Briefly, with Claude AI" : "Briefly"}
                   </small>
                 )}
                 <p>{e.answer}</p>
@@ -233,6 +239,22 @@ export function Chat({
                     </button>
                   </div>
                 ))}
+                {!!e.steps?.length && (
+                  <div className="steps">
+                    {e.steps.map((x) => (
+                      <button
+                        key={x.label}
+                        className="btn"
+                        onClick={() => {
+                          show(false);
+                          go(x.action, x.text);
+                        }}
+                      >
+                        {x.label} <ArrowUpRight />
+                      </button>
+                    ))}
+                  </div>
+                )}
                 {e.from !== "you" && /\n1\. /.test(e.answer) && (
                   <button
                     className="btn"
@@ -252,7 +274,7 @@ export function Chat({
             <div ref={end} />
           </div>
           <div className="chips">
-            {starters.map((q) => (
+            {(has ? starters : firsts).map((q) => (
               <button key={q} disabled={busy} onClick={() => ask(q)}>
                 {q}
               </button>
@@ -267,9 +289,9 @@ export function Chat({
             <textarea
               ref={box}
               rows={2}
-              maxLength={1000}
+              maxLength={15000}
               aria-label="Your question"
-              placeholder="Ask about the budget, dates or extra work"
+              placeholder="Ask anything, or paste a client message"
               value={text}
               onChange={(e) => write(e.target.value)}
               onKeyDown={(e) => {
@@ -311,7 +333,7 @@ export function Chat({
             </label>
           ) : (
             <small className="chat-note">
-              Answers come from the built-in rules and stay in this browser.
+              Briefly uses built-in rules, not AI. It can miss things.
             </small>
           )}
         </section>

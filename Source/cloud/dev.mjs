@@ -61,6 +61,14 @@ const env = {
               }
             : { answer: "Test reply.", quotes: ["Budget 40k", "made up"] }
     : claude(process.env),
+  google: process.env.GOOGLE_CLIENT_ID
+    ? {
+        id: process.env.GOOGLE_CLIENT_ID,
+        secret: process.env.GOOGLE_CLIENT_SECRET,
+        // GOOGLE_API points the token exchange at a stand-in, for tests.
+        api: process.env.GOOGLE_API,
+      }
+    : undefined,
   query: async (t, v = []) => (await db.query(t, v)).rows,
 };
 const { value: csp } = JSON.parse(

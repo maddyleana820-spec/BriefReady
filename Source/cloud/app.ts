@@ -19,7 +19,13 @@ import { replyFrom } from "../src/transfer.js";
 
 export type Row = Record<string, any>;
 export type Query = (text: string, values?: unknown[]) => Promise<Row[]>;
-export type Env = { query: Query; key: string; ai?: AI };
+export type Env = {
+  query: Query;
+  key: string;
+  ai?: AI;
+  /** Google sign-in for Gmail. Without it the Gmail option stays hidden. */
+  google?: { id: string; secret: string; api?: string };
+};
 
 const HOUR = 3600000;
 const SESSION = 12 * HOUR;
@@ -634,6 +640,41 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       return reply(await room());
     }
     if (route === "ai") return reply({ on: !!env.ai });
+    if (route === "gmail") return reply({ id: env.google?.id });
+    // Google needs a server to finish sign-in. The result goes straight to the
+    // browser, which reads Gmail itself. Nothing here is stored or logged.
+    if (route === "gmail-connect" || route === "gmail-disconnect") {
+      await limit("gmail:" + ip, 20);
+      if (!env.google) throw new Problem("Gmail is not set up on this site.");
+      const ask = (path: string, fields: Record<string, string>) =>
+        fetch((env.google!.api || "https://oauth2.googleapis.com") + path, {
+          method: "POST",
+          body: new URLSearchParams(fields),
+          signal: AbortSignal.timeout(10000),
+        }).catch(() => null);
+      if (route === "gmail-disconnect") {
+        const r = await ask("/revoke", {
+          token: text(body.token, 4000, "Gmail connection"),
+        });
+        return reply({ done: !!r?.ok });
+      }
+      const r = await ask("/token", {
+        grant_type: "authorization_code",
+        client_id: env.google.id,
+        client_secret: env.google.secret,
+        redirect_uri: url.origin + "/",
+        code: text(body.code, 2000, "Google sign-in"),
+        code_verifier: text(body.verifier, 128, "Google sign-in"),
+      });
+      const got = r?.ok ? await r.json().catch(() => null) : null;
+      if (!got?.access_token)
+        throw new Problem("Google did not finish the sign-in. Try again.", 502);
+      return reply({
+        token: got.access_token,
+        seconds: Number(got.expires_in) || 3600,
+        scope: String(got.scope || ""),
+      });
+    }
     if (route === "read-image") {
       await limit("ai:" + ip, 12);
       if (!env.ai) return reply({ off: true });

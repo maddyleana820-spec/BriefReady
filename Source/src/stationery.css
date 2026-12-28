@@ -1,6 +1,5 @@
 /* Small tools share the same paper stock, folds and cast shadows as the project file. */
-.page-title,
-.motion-choice {
+.page-title {
   display: flex;
   align-items: center;
   gap: 16px;
@@ -329,39 +328,6 @@ dialog[data-screen="Load sample"] .samplebtn {
 .samplebtn:hover svg {
   color: var(--blue);
 }
-.motion-choice {
-  justify-content: space-between;
-  cursor: pointer;
-  margin: 17px 0;
-  padding: 13px 0;
-  border-block: 1px solid var(--edge);
-  font-size: 14px;
-  font-weight: 520;
-}
-.motion-choice input {
-  appearance: none;
-  width: 35px;
-  height: 21px;
-  background: var(--gray);
-  border-radius: 20px;
-  cursor: pointer;
-  padding: 3px;
-}
-.motion-choice input:before {
-  content: "";
-  display: block;
-  width: 15px;
-  height: 15px;
-  background: var(--sheet);
-  border-radius: 50%;
-  transition: transform 0.28s var(--ease);
-}
-.motion-choice input:checked {
-  background: var(--blue);
-}
-.motion-choice input:checked:before {
-  transform: translateX(14px);
-}
 .legend .jump {
   display: none;
   align-items: center;
@@ -458,10 +424,5 @@ dialog[data-screen="Load sample"] .samplebtn {
   }
   .legend {
     gap: 6px;
-  }
-}
-@media (forced-colors: active) {
-  .motion-choice input {
-    appearance: auto;
   }
 }

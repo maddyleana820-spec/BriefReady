@@ -12,7 +12,6 @@ import {
   Trash2,
   Plug,
 } from "lucide-react";
-import { useState } from "react";
 
 const kinds: Record<string, string> = {
   Projects: "files",
@@ -34,7 +33,8 @@ const kinds: Record<string, string> = {
   "Export review": "save",
   "Copy manually": "save",
   Account: "key",
-  "Connect AI": "plug",
+  "Use in AI apps": "plug",
+  "Connect Gmail": "mail",
 };
 const glyphs: Record<string, typeof Check> = {
   files: FolderOpen,
@@ -73,28 +73,5 @@ export function Stationery({ screen }: { screen: string }) {
         )}
       </span>
     </span>
-  );
-}
-
-export function MotionChoice() {
-  const [reduced, set] = useState(
-    document.documentElement.hasAttribute("data-still"),
-  );
-  return (
-    <label className="motion-choice">
-      <span>Reduce motion</span>
-      <input
-        type="checkbox"
-        checked={reduced}
-        onChange={(e) => {
-          const next = e.currentTarget.checked;
-          set(next);
-          document.documentElement.toggleAttribute("data-still", next);
-          try {
-            localStorage.setItem("briefready.reduceMotion", String(next));
-          } catch {}
-        }}
-      />
-    </label>
   );
 }

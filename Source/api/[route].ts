@@ -15,7 +15,14 @@ async function setup(): Promise<Env> {
       // Two cold starts can create the same table at once.
       if (!["23505", "42P07"].includes(e?.code)) throw e;
     });
-  return { query, key, ai: claude(process.env) };
+  const id = process.env.GOOGLE_CLIENT_ID?.trim(),
+    secret = process.env.GOOGLE_CLIENT_SECRET?.trim();
+  return {
+    query,
+    key,
+    ai: claude(process.env),
+    google: id && secret ? { id, secret } : undefined,
+  };
 }
 export async function POST(request: Request) {
   try {

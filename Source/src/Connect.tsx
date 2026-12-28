@@ -1,17 +1,17 @@
 import { useState } from "react";
-import { Copy, Play, Plug } from "lucide-react";
+import { Copy, Play, Sparkles } from "lucide-react";
 import { hosted } from "./Account";
 import type { Project } from "./projects";
 
-export const ConnectButton = ({ open }: { open: (v: string) => void }) => (
+export const AskButton = ({ open }: { open: (v: string) => void }) => (
   <button
     className="btn"
-    aria-label="Connect AI"
-    title="Connect AI"
-    onClick={() => open("Connect AI")}
+    aria-label="Ask Briefly"
+    title="Ask Briefly"
+    onClick={() => open("Ask Briefly")}
   >
-    <Plug />
-    Connect AI
+    <Sparkles />
+    Ask Briefly
   </button>
 );
 const tests = [

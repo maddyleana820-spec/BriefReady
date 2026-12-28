@@ -423,3 +423,42 @@ it("shows a business name, and when the client first opened the link", async () 
   for (const route of ["demo-update", "demo-change"])
     expect((await call(route, { token })).status).toBe(404);
 });
+it("finishes Gmail sign-in without storing or leaking anything", async () => {
+  expect((await call("gmail")).id).toBeUndefined();
+  expect(
+    (await call("gmail-connect", { code: "c", verifier: "v" })).status,
+  ).toBe(400);
+  const real = globalThis.fetch;
+  const sent: [string, URLSearchParams][] = [];
+  let good = true;
+  globalThis.fetch = (async (to: string, o: any) => {
+    sent.push([to, o.body]);
+    return good
+      ? Response.json({
+          access_token: "tok",
+          expires_in: 3599,
+          scope: "gmail",
+          refresh_token: "never pass this on",
+        })
+      : Response.json({ error: "invalid_grant" }, { status: 400 });
+  }) as any;
+  env.google = { id: "public-id", secret: "top-secret" };
+  try {
+    const seen = await call("gmail");
+    expect(seen.id).toBe("public-id");
+    expect(JSON.stringify(seen)).not.toContain("top-secret");
+    const r = await call("gmail-connect", { code: "c", verifier: "v" });
+    expect(r).toMatchObject({ token: "tok", seconds: 3599, scope: "gmail" });
+    expect(r.refresh_token).toBeUndefined();
+    expect(sent[0][0]).toBe("https://oauth2.googleapis.com/token");
+    expect(sent[0][1].get("redirect_uri")).toBe(site + "/");
+    expect(sent[0][1].get("code_verifier")).toBe("v");
+    good = false;
+    const bad = await call("gmail-connect", { code: "x", verifier: "v" });
+    expect(bad.status).toBe(502);
+    expect(JSON.stringify(bad)).not.toContain("top-secret");
+  } finally {
+    globalThis.fetch = real;
+    env.google = undefined;
+  }
+});

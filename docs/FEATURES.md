@@ -4,6 +4,7 @@
 
 - Paste a message, a whole WhatsApp chat or an email. If it is a chat, BriefReady asks which person is the client.
 - Import an exported WhatsApp chat, or speak in English or Hindi.
+- Connect Gmail and pick a client's email. Read only, and hidden until the site owner sets it up ([steps](GMAIL.md)).
 - Every point is marked confirmed, unclear or not found, with the client's exact words.
 - Understands amounts such as 50k and 2 lakh, common Hinglish and basic Hindi.
 - **Not wanted** takes something the client does not want out of the work and the questions. The brief lists it as not included.
@@ -30,8 +31,8 @@
 - Four read-only tools for Claude and other AI apps at `/mcp`.
 - **How accurate it is** runs the rules on 30 messages they were not written for and lists every mistake.
 - A demo of both sides that needs no sign-in: `#demo`.
-- Ask answers questions about a project from the rules.
+- **Ask Briefly**, the website's own assistant. It answers questions about a project and about BriefReady, reviews a message pasted into the chat and opens the right tool. It uses built-in rules, not AI.
 
 ## Off unless the site owner turns it on
 
-Claude AI in Ask, AI warnings about wrongly confirmed points, and reading a chat screenshot. These were tested only with a stand-in AI, not with real Claude replies.
+Claude AI in Ask Briefly, AI warnings about wrongly confirmed points, and reading a chat screenshot. These were tested only with a stand-in AI, not with real Claude replies.

@@ -41,8 +41,10 @@ import { Voice } from "./Voice";
 import { addFinding } from "./helper";
 import { extraTotal, priced, rupees, stages } from "./quote";
 import { here, useRoom, withLive } from "./room";
-import { Connect, ConnectButton } from "./Connect";
-import { MotionChoice, Stationery } from "./Stationery";
+import { AskButton, Connect } from "./Connect";
+import { Stationery } from "./Stationery";
+import { MotionButton } from "./Motion";
+import { Gmail, useGmail } from "./Gmail";
 import { Home } from "./Home";
 import { Menu } from "./Menu";
 import { Theme } from "./Theme";
@@ -121,6 +123,7 @@ function restore(): Review {
 }
 function App({ session }: { session: Session }) {
   const [opening, setOpening] = useState(canPlayIntro);
+  const google = useGmail();
   const finishIntro = useCallback(() => setOpening(false), []);
   const [book, store] = useState<Book>(() => {
     if (!session.name || !hosted)
@@ -192,6 +195,7 @@ function App({ session }: { session: Session }) {
   const [annotated, setAnnotated] = useState(false);
   const [tab, view] = useState<Tab>(tabs[0]),
     [filter, select] = useState("All");
+  const [asking, ask] = useState(false);
   const [action, dialog] = useState(""),
     [text, write] = useState(""),
     [tone, style] = useState(tones[0]);
@@ -383,7 +387,7 @@ function App({ session }: { session: Session }) {
   useEffect(() => {
     if (location.hash === "#connect") {
       history.replaceState(null, "", location.pathname);
-      start("Connect AI");
+      start("Use in AI apps");
     }
     const look = (e: globalThis.PointerEvent) => {
       if (e.pointerType === "touch") return;
@@ -488,6 +492,7 @@ function App({ session }: { session: Session }) {
       s.rows.map((x, j) => (test(j) ? { ...x, status } : x)),
     );
   function start(title: string, v = "") {
+    if (title === "Ask Briefly") return ask(true);
     if (title === "New review") {
       choose("General");
       rename("");
@@ -935,7 +940,7 @@ function App({ session }: { session: Session }) {
                   Home
                 </button>
                 <Dashboard open={start} />
-                <ConnectButton open={start} />
+                <AskButton open={start} />
                 <button
                   aria-label="How it works"
                   className="help"
@@ -957,6 +962,7 @@ function App({ session }: { session: Session }) {
                         : "Saved locally"
                       : "Not saved"}
                 </span>
+                <MotionButton />
                 <Theme />
                 <Account
                   session={session}
@@ -976,6 +982,7 @@ function App({ session }: { session: Session }) {
                   <span>New review</span>
                 </button>
                 <Menu
+                  mail={!!google}
                   home={home ? undefined : () => visit("home")}
                   counts={
                     raw && !home
@@ -1438,8 +1445,10 @@ function App({ session }: { session: Session }) {
           />
         ) : action === "How accurate it is" ? (
           <Accuracy />
-        ) : action === "Connect AI" ? (
+        ) : action === "Use in AI apps" ? (
           <Connect p={p} say={toast} />
+        ) : action === "Connect Gmail" ? (
+          <Gmail id={google} start onText={(v) => start("New review", v)} />
         ) : action === "Rename project" ? (
           <form
             onSubmit={(e) => {
@@ -1520,8 +1529,8 @@ function App({ session }: { session: Session }) {
             <p>
               Local rules may miss context. Verify the draft and mark uncertain
               quotes before exporting. The review runs in this browser. Text
-              goes to Claude only if you turn on Claude AI in Ask. Clear data on
-              shared devices.
+              goes to Claude only if you turn on Claude AI in Ask Briefly. Clear
+              data on shared devices.
             </p>
             <p>
               Found something the client does not want? Open it and choose Not
@@ -1530,7 +1539,9 @@ function App({ session }: { session: Session }) {
             <button className="btn" onClick={() => start("How accurate it is")}>
               See how accurate it is
             </button>
-            <MotionChoice />
+            <button className="btn" onClick={() => start("Use in AI apps")}>
+              Use in other AI apps
+            </button>
             <button
               className="btn replay-intro"
               type="button"
@@ -1595,6 +1606,7 @@ function App({ session }: { session: Session }) {
               kept={whole}
               keep={setWhole}
             />
+            <Gmail key={"mail" + action} id={google} onText={write} />
             <Voice value={text} onText={write} />
             <textarea
               key={action}
@@ -1625,7 +1637,10 @@ function App({ session }: { session: Session }) {
         )}
       </dialog>
       <Chat
-        p={p}
+        p={home ? nobody : p}
+        open={asking}
+        show={ask}
+        go={start}
         say={toast}
         doubt={(quote) =>
           settle(
@@ -1667,6 +1682,8 @@ function App({ session }: { session: Session }) {
     </>
   );
 }
+/** On the home page no project is open, so Briefly talks about none. */
+const nobody = create(build([]));
 const root = createRoot(document.getElementById("root")!);
 const trying = location.hash === "#demo";
 addEventListener("hashchange", () => {

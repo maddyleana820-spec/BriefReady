@@ -14,7 +14,7 @@ BriefReady helps freelancers turn informal client requests into an editable brie
 - **New look.** Rebuilt on the free Lumora template from GetLayers, with a full-screen menu and a hero that uncovers the client's own words.
 - **3D home page.** The site opens on a shelf with one stack per project. Drag, use the arrows or select a stack to bring it forward, then open it. Below are the totals and a searchable list, which also work without WebGL. An almost empty shelf is filled with samples that are saved only if opened (src/Home.tsx, src/shelf.ts).
 - **3D project stack.** Every finding is a file in a real 3D scene (three.js): solid when confirmed, crooked when unclear, an outline when missing. Drag to turn it, select a file to open that finding, and change tabs to rearrange it. It draws only while something moves, follows the reduced-motion setting, and falls back to the drawn folder without WebGL.
-- **MCP on the website.** The hosted site has its own MCP address at /mcp with four read-only tools. It needs no account, database or local program. Connect AI in the top bar shows the address and makes a live call. The same tools also run locally from mcp.cjs. See mcp/ and the repository README.
+- **MCP on the website.** The hosted site has its own MCP address at /mcp with four read-only tools. It needs no account, database or local program. How it works > Use in other AI apps shows the address and makes a live call. The same tools also run locally from mcp.cjs. See mcp/ and the repository README.
 - **Quotes.** Price the confirmed work, add GST and split it into payments. The client approves the brief and the prices together, so the signed receipt covers both. The client can scan a UPI code or copy the UPI ID. BriefReady never handles money and does not know if a payment was made (src/quote.ts, src/QuoteTool.tsx).
 - **Paid changes.** Work added after approval gets its own price and extra days. The client approves or declines it on the same private page, with its own signed receipt.
 - **Live client room.** The client's page shows the same 3D stack. A file turns solid when they answer its question, and the freelancer's stack follows within a few seconds. Unsent words are not shared, only which questions are filled in (src/room.ts).
@@ -124,5 +124,5 @@ Three smaller mouse effects live in src/Mouse.tsx: main buttons lean towards the
 
 Select one of the four swatches below the stack to choose the file colour. The finish is a local display preference, separate from project content. Use Show annotations beneath the original request to display solid and dashed underlines.
 
-Device motion preferences or Reduce motion in How it works turn off the entrance sequence, folder motion, pointer trail and liquid theme transition.
+Device motion preferences or the pause button in the top bar (in the menu on phones) turn off the entrance sequence, folder motion, pointer trail and liquid theme transition.
 Use the sun or moon in the top bar to switch between the light and dark themes.

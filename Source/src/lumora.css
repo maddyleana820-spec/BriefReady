@@ -254,7 +254,7 @@
   color: var(--soft);
   font-size: 13px;
 }
-.nav-end :is(.theme, .account-btn, .menu-btn) {
+.nav-end :is(.motion-btn, .theme, .account-btn, .menu-btn) {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -272,10 +272,10 @@
   font-weight: 500;
   box-shadow: none;
 }
-.nav-end :is(.theme, .account-btn, .menu-btn):hover {
+.nav-end :is(.motion-btn, .theme, .account-btn, .menu-btn):hover {
   background: color-mix(in srgb, var(--sheet) 80%, transparent);
 }
-.nav-end :is(.theme, .account-btn, .menu-btn) svg {
+.nav-end :is(.motion-btn, .theme, .account-btn, .menu-btn) svg {
   width: 17px;
   height: 17px;
 }
@@ -931,12 +931,29 @@ footer .watermark {
   padding: 0 clamp(18px, 3.4vw, 56px);
   border: 0;
   border-radius: 0;
-  background: #0a0a0a;
-  color: #fff;
+  background: linear-gradient(155deg, var(--hero-from) 20%, var(--hero-to));
+  color: var(--inktext);
+}
+/* The product's own stack of sheets, drawn large and faint. */
+.nav-menu::before {
+  content: "";
+  position: absolute;
+  z-index: -1;
+  top: 50%;
+  right: max(-6vw, -90px);
+  height: 88%;
+  aspect-ratio: 600 / 660;
+  translate: 0 -50%;
+  background: var(--accent);
+  opacity: 0.42;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 600 660'%3E%3Cpath d='M20 170l280-140 280 140-280 140zM20 250l280-140 280 140-280 140zM20 330l280-140 280 140-280 140zM20 410l280-140 280 140-280 140zM20 490l280-140 280 140-280 140z' fill='none' stroke='%23000' stroke-width='2'/%3E%3Cpath d='M20 170l280-140 280 140-280 140z' fill-opacity='.22'/%3E%3C/svg%3E")
+    center / contain no-repeat;
+  pointer-events: none;
 }
 .nav-menu[open] {
   display: flex;
   flex-direction: column;
+  isolation: isolate;
   animation: menu-in 0.3s ease-out;
 }
 .menu-top,
@@ -956,12 +973,13 @@ footer .watermark {
   gap: 8px;
   height: 42px;
   padding: 0 16px;
-  border: 1px solid #ffffff40;
+  border: 1px solid color-mix(in srgb, var(--inktext) 26%, transparent);
+  background: color-mix(in srgb, var(--sheet) 45%, transparent);
   border-radius: 14px;
   font-size: 14px;
 }
 .menu-top button:hover {
-  border-color: #fff;
+  border-color: var(--inktext);
 }
 .menu-top svg.lucide {
   width: 16px;
@@ -987,32 +1005,45 @@ footer .watermark {
   font-weight: 600;
   line-height: 1.12;
   letter-spacing: -0.03em;
-  color: #ffffffbd;
+  color: color-mix(in srgb, var(--inktext) 82%, transparent);
 }
 .nav-menu li small {
   font-size: 14px;
   font-weight: 400;
   letter-spacing: 0;
-  color: #ffffff8f;
+  color: var(--soft);
 }
 .nav-menu li button:is(:hover, :focus-visible) {
-  color: #fff;
+  color: var(--inktext);
 }
 .nav-menu li button:is(:hover, :focus-visible) small {
-  color: #e6a072;
+  color: var(--blue);
 }
 .menu-end {
-  border-top: 1px solid #ffffff1f;
+  border-top: 1px solid color-mix(in srgb, var(--inktext) 16%, transparent);
   font-size: 13.5px;
-  color: #ffffff94;
+  color: var(--soft);
 }
 .menu-end button {
   min-height: 44px;
-  color: #ffffffd0;
+  color: inherit;
 }
 .menu-end button:hover {
-  color: #fff;
+  color: var(--inktext);
   text-decoration: underline;
+}
+.nav-menu .menu-top .motion-btn {
+  width: auto;
+  padding: 0 16px;
+  min-width: 42px;
+  font-weight: 500;
+}
+.menu-tools {
+  display: flex;
+  gap: 8px;
+}
+.menu-top button:disabled {
+  opacity: 0.6;
 }
 @keyframes menu-in {
   from {
@@ -1167,7 +1198,7 @@ footer .watermark {
     width: 18px;
     height: 18px;
   }
-  .nav-end :is(.theme, .account-btn, .menu-btn) {
+  .nav-end :is(.motion-btn, .theme, .account-btn, .menu-btn) {
     padding: 0;
   }
   .screen .workspace .card,
@@ -1986,8 +2017,14 @@ footer .watermark {
   background: var(--high);
   overflow-wrap: anywhere;
 }
-.bubble > .btn {
+.bubble > .btn,
+.steps {
   margin-top: 10px;
+}
+.steps {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
 }
 .hint-row {
   display: flex;
@@ -2492,4 +2529,89 @@ body:has(.chat) .chat-open {
 .project-form select {
   padding-block: 0;
   line-height: normal;
+}
+
+/* Gmail picker */
+.gmail {
+  margin-bottom: 16px;
+  padding: 16px;
+  border: 1px solid var(--edge);
+  border-radius: 18px;
+}
+.gmail > p {
+  margin-bottom: 12px;
+  font-size: 14px;
+  color: var(--soft);
+}
+.gmail > p[role="status"] {
+  margin: 10px 0 0;
+}
+.gmail > p:empty {
+  display: none;
+}
+.gmail form {
+  display: flex;
+  gap: 8px;
+}
+.gmail form input {
+  flex: 1;
+  min-width: 0;
+}
+.gmail ul {
+  max-height: 290px;
+  margin: 10px 0;
+  overflow-y: auto;
+}
+.gmail li + li {
+  border-top: 1px solid var(--edge);
+}
+.gmail li button {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 2px 12px;
+  width: 100%;
+  padding: 11px 6px;
+  text-align: left;
+  font-size: 14px;
+}
+.gmail li button:hover {
+  background: var(--facet);
+}
+.gmail li :is(b, span, small) {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.gmail li :is(span, small) {
+  grid-column: 1 / -1;
+}
+.gmail li :is(small, time) {
+  font-size: 13px;
+  color: var(--gray);
+}
+.gmail .link {
+  min-height: 32px;
+  font-size: 13.5px;
+  text-decoration: underline;
+}
+
+/* The menu keeps the motion button when the phone's top bar has no room. */
+@media (max-width: 760px) {
+  .nav-end > .motion-btn {
+    display: none;
+  }
+  /* The logo mark alone leaves room for the labelled button. */
+  .menu-top > :first-child {
+    font-size: 0;
+    gap: 0;
+  }
+  .menu-top button {
+    white-space: nowrap;
+  }
+  .nav-menu::before {
+    top: 25%;
+    right: -22vw;
+    height: 38%;
+    opacity: 0.34;
+  }
 }

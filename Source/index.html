@@ -3,6 +3,25 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <script>
+      // Google's sign-in window lands here. Pass the answer to the page that asked.
+      (function () {
+        var q = new URLSearchParams(location.search),
+          state = q.get("state") || "";
+        if (state.indexOf("gmail.") !== 0) return;
+        history.replaceState(null, "", "/");
+        var line = new BroadcastChannel("briefready.gmail");
+        line.postMessage({ state: state, code: q.get("code") || "" });
+        setTimeout(function () {
+          line.close();
+          window.close();
+          // Some browsers keep the window. Say it is finished with.
+          document.body.textContent = "Done. You can close this window.";
+          document.body.style.cssText =
+            "padding:32px;font:18px system-ui;background:#ecebe9;color:#111";
+        }, 150);
+      })();
+    </script>
     <title>BriefReady — Turn client messages into a signed brief</title>
     <meta
       name="description"
