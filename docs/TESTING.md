@@ -4,7 +4,7 @@ Last run: 28 December 2026, on Windows 11 with Node.js 24 and Microsoft Edge.
 
 ## Automatic tests
 
-92 tests pass (`cd Source && npm test`). They cover the rules, briefs, quotes, changes, sync, client links, receipts, the demo, Gmail sign-in and the AI safety checks. Gmail import was checked in a browser with a stand-in for Google, not yet with a real Google account. The server tests run against a real Postgres engine in memory. GitHub Actions is set up to run the tests and the build on every push.
+93 tests pass (`cd Source && npm test`). They cover the rules, briefs, quotes, changes, sync, client links, receipts, the demo, Gmail sign-in and the AI safety checks. Gmail import was checked in a browser with a stand-in for Google, not yet with a real Google account. The server tests run against a real Postgres engine in memory. GitHub Actions is set up to run the tests and the build on every push.
 
 ## Browser checks
 

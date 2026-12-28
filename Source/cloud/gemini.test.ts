@@ -77,3 +77,24 @@ it("fails cleanly on limits, blocked, cut-off and malformed replies", async () =
   answer(said({ wrong: true }));
   await expect(ask()).rejects.toThrow();
 });
+it("moves to the next model when one is busy, but not on a bad key", async () => {
+  let calls: string[] = [];
+  const reply = (busy: number, status: number) => {
+    calls = [];
+    vi.stubGlobal("fetch", async (url: string) => {
+      calls.push(url.split("/models/")[1].split(":")[0]);
+      return calls.length <= busy
+        ? Response.json({ error: { status: "X" } }, { status })
+        : Response.json(said({ answer: "ok", quotes: [] }));
+    });
+  };
+  reply(1, 503);
+  expect((await chat(ai, [], "", "hi", [])).answer).toBe("ok");
+  expect(calls).toEqual(["gemini-3.5-flash-lite", "gemini-3.6-flash"]);
+  reply(9, 429);
+  await expect(chat(ai, [], "", "hi", [])).rejects.toThrow("429");
+  expect(calls).toHaveLength(3);
+  reply(9, 403);
+  await expect(chat(ai, [], "", "hi", [])).rejects.toThrow("403");
+  expect(calls).toHaveLength(1);
+});
