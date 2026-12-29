@@ -18,6 +18,11 @@ const day = (t: number) =>
 
 type Card = Item & { text: string; note: string };
 
+/** Opens the demo of both sides. The offline copy uses the live site's. */
+export function tryIt() {
+  if (hosted) location.hash = "demo";
+  else window.open(site + "#demo", "_blank", "noopener");
+}
 /** All projects at once: a 3D shelf to flick through, then a plain list. */
 export function Home({
   book,
@@ -177,13 +182,7 @@ export function Home({
             <button className="btn blue" onClick={() => open("New review")}>
               Paste a client message
             </button>
-            <button
-              className="btn"
-              onClick={() => {
-                if (hosted) location.hash = "demo";
-                else window.open(site + "#demo", "_blank", "noopener");
-              }}
-            >
+            <button className="btn" onClick={tryIt}>
               See it as the client
             </button>
           </div>

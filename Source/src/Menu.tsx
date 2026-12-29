@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState } from "react";
 import { AlignJustify, X } from "lucide-react";
 import { FoldMark } from "./Desk";
+import { tryIt } from "./Home";
 import { MotionButton } from "./Motion";
 import { tabs, type Tab } from "./model";
+
+type Item = [name: string, note: string, act: () => void];
 
 /** Full-screen menu. A native dialog keeps focus inside and closes on Escape. */
 export function Menu({
   home,
   mail,
   counts,
+  project,
   view,
   open,
 }: {
@@ -18,6 +22,8 @@ export function Menu({
   mail: boolean;
   /** Undefined when there is no request to review yet. */
   counts?: Record<Tab, string>;
+  /** The open project’s name. Its tools are hidden without a request. */
+  project?: string;
   view: (tab: Tab) => void;
   open: (screen: string) => void;
 }) {
@@ -30,30 +36,52 @@ export function Menu({
     ref.current?.close();
     act();
   };
-  const items: [string, string, () => void][] = [
-    ...(home
-      ? [["Home", "All projects", home] as [string, string, () => void]]
-      : []),
-    ...(counts
-      ? tabs.map((t): [string, string, () => void] => [
-          t,
-          counts[t],
-          () => view(t),
-        ])
-      : []),
-    ["Projects", "Switch or compare briefs", () => open("Projects")],
-    ["Ask Briefly", "Your brief assistant", () => open("Ask Briefly")],
-    ...(mail
+  const tool = (name: string, note: string): Item => [
+    name,
+    note,
+    () => open(name),
+  ];
+  const groups: [string, Item[]][] = [
+    [
+      "",
+      [
+        ...(home ? [["Home", "All projects", home] as Item] : []),
+        ...(counts ? tabs.map((t): Item => [t, counts[t], () => view(t)]) : []),
+        tool("New review", "Paste, speak or import a client’s message"),
+        tool("Projects", "Switch or compare briefs"),
+        tool("Ask Briefly", "Your brief assistant"),
+        ...(mail
+          ? [tool("Connect Gmail", "Turn a client’s email into a brief")]
+          : []),
+        ["Try the demo", "See the freelancer and client sides", tryIt],
+      ],
+    ],
+    ...(project
       ? [
           [
-            "Connect Gmail",
-            "Turn a client’s email into a brief",
-            () => open("Connect Gmail"),
-          ] as [string, string, () => void],
+            "For " + project,
+            [
+              tool("Add client reply", "Save what the client said next"),
+              tool("Quote", "Price the work, GST and payments"),
+              tool("Client approval", "Send one private link"),
+              tool("Risks & conflicts", "Problems to settle first"),
+              tool("Compare versions", "See what the client changed"),
+              tool("Version history", "Bring back an older draft"),
+              tool("Brief readiness", "What is still missing"),
+              tool("Export review", "Copy, download or share"),
+            ],
+          ] as [string, Item[]],
         ]
       : []),
-    ["How it works", "Tips, accuracy and licenses", () => open("How it works")],
+    [
+      "About BriefReady",
+      [
+        tool("How it works", "Tips and licenses"),
+        tool("How accurate it is", "Test results, with every mistake"),
+      ],
+    ],
   ];
+  let n = 0;
   return (
     <>
       <button
@@ -85,16 +113,28 @@ export function Menu({
               </button>
             </div>
           </div>
-          <ul>
-            {items.map(([name, note, act], i) => (
-              <li key={name} style={{ animationDelay: i * 45 + 80 + "ms" }}>
-                <button onClick={() => go(act)}>
-                  {name}
-                  <small>{note}</small>
-                </button>
-              </li>
+          <div className="menu-list">
+            {groups.map(([title, items]) => (
+              <section key={title} aria-label={title || "Main"}>
+                {title && <h2>{title}</h2>}
+                <ul>
+                  {items.map(([name, note, act]) => (
+                    <li
+                      key={name}
+                      style={{
+                        animationDelay: Math.min(n++, 9) * 45 + 80 + "ms",
+                      }}
+                    >
+                      <button onClick={() => go(act)}>
+                        {name}
+                        <small>{note}</small>
+                      </button>
+                    </li>
+                  ))}
+                </ul>
+              </section>
             ))}
-          </ul>
+          </div>
           <div className="menu-end">
             <span>Tech Solverzz</span>
             <button onClick={() => go(() => open("New review"))}>

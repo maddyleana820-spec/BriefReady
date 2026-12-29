@@ -31,6 +31,7 @@
 - Four read-only tools for Claude and other AI apps at `/mcp`.
 - **How accurate it is** runs the rules on 30 messages they were not written for and lists every mistake.
 - A demo of both sides that needs no sign-in: `#demo`.
+- A full-screen menu that scrolls and lists every main tool, including the ones for the open project.
 - **Ask Briefly**, the website's own assistant. It answers questions about a project and about BriefReady, reviews a message pasted into the chat and opens the right tool. It uses built-in rules, or Gemini or Claude AI when the site owner adds a key. Visitors can untick the AI in the chat. With Gemini, client messages are sent only after the freelancer ticks the box inside a project.
 
 ## Off unless the site owner turns it on

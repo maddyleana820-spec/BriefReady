@@ -958,6 +958,7 @@ footer .watermark {
 }
 .menu-top,
 .menu-end {
+  flex: none;
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -985,11 +986,26 @@ footer .watermark {
   width: 16px;
   height: 16px;
 }
-.nav-menu ul {
+/* The list scrolls between the fixed top and bottom rows. The faded edge shows
+   that there is more. */
+.menu-list {
   flex: 1;
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--inktext) 45%, transparent)
+    transparent;
+  padding: 12px 12px 48px 0;
+  scroll-padding: 20px 0 52px;
+  mask: linear-gradient(#0000, #000 14px calc(100% - 48px), #0000);
+}
+.menu-list h2 {
+  margin: 34px 0 8px;
+  font-size: 15px;
+  font-weight: 500;
+  color: var(--soft);
+  overflow-wrap: anywhere;
 }
 .nav-menu li {
   animation: menu-item 0.5s var(--glide) backwards;
@@ -999,9 +1015,9 @@ footer .watermark {
   align-items: baseline;
   gap: 20px;
   width: 100%;
-  padding: 0.12em 0;
+  padding: 0.12em 4px;
   text-align: left;
-  font-size: clamp(30px, 7.2dvh, 62px);
+  font-size: clamp(28px, 6dvh, 50px);
   font-weight: 600;
   line-height: 1.12;
   letter-spacing: -0.03em;
@@ -1259,7 +1275,7 @@ footer .watermark {
   .nav-menu li button {
     flex-direction: column;
     gap: 2px;
-    font-size: clamp(26px, 5dvh, 40px);
+    font-size: clamp(24px, 4dvh, 34px);
   }
   .nav-menu li small {
     font-size: 13px;

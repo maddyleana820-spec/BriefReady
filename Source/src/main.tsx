@@ -983,6 +983,7 @@ function App({ session }: { session: Session }) {
                 </button>
                 <Menu
                   mail={!!google}
+                  project={raw ? project : undefined}
                   home={home ? undefined : () => visit("home")}
                   counts={
                     raw && !home
