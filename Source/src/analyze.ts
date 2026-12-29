@@ -1,3 +1,4 @@
+import { decide } from "./decide.js";
 export const statuses = ["Confirmed", "Unclear", "Missing"] as const;
 export type Status = (typeof statuses)[number];
 /** The word on screen. The rules cannot know a detail is missing, only that they did not find it. */
@@ -9,7 +10,7 @@ export type Finding = {
   question: string;
   priority: number;
   resolved?: boolean;
-  /** Marked "Not wanted" by the freelancer. Kept, but out of the work. */
+  /** Not wanted, by the freelancer's mark or a client's clear no. Kept, but out of the work. */
   out?: boolean;
   /** Suggested by AI, not found by the rules. */
   added?: boolean;
@@ -63,7 +64,7 @@ export function amount(quote: string): number[] {
   return values.map((n) => n * (suffix ? scale[suffix.toLowerCase()] : 1));
 }
 
-function match(raw: string) {
+function match(raw: string, replies: number[], kept: number[]) {
   const rows: Finding[] = [];
   function add(label: string, re: RegExp, q = "", priority = 1, key = label) {
     for (const m of raw.matchAll(re)) {
@@ -233,6 +234,7 @@ function match(raw: string) {
       r.question = "Which page count should we use for the quote?";
     }
   }
+  const plain = rows.filter((r) => r.status === "Confirmed");
   // Competing values require human review, including corrections in a reply.
   for (const k of [
     "Timeline",
@@ -275,6 +277,42 @@ function match(raw: string) {
       }
     }
   }
+  // A clear yes or no in a later reply settles what an earlier message raised.
+  if (replies.length)
+    for (const r of [...rows].sort((x, y) => x.a - y.a)) {
+      if (!["Feature", "Deliverable", "Platform"].includes(r.key!)) continue;
+      const start = replies.filter((n) => n <= r.a).pop();
+      if (start === undefined || kept.includes(r.a)) continue;
+      const same = rows.filter(
+        (x) =>
+          x.key === r.key &&
+          x.a <= r.a &&
+          x.quote.toLowerCase() === r.quote.toLowerCase(),
+      );
+      if (!same.some((x) => x.a < start)) continue;
+      const said = decide(raw, r.a, r.b);
+      if (!said) continue;
+      for (const x of same) {
+        x.resolved = said === "no" || x !== r;
+        x.out = said === "no";
+        x.status = said === "yes" && x === r ? "Confirmed" : "Unclear";
+        x.question =
+          x.status === "Confirmed"
+            ? ""
+            : "Should we include “" + x.quote + "” in the final scope?";
+      }
+      // After a yes, talking about it again is not a new doubt.
+      if (said === "yes")
+        for (const x of plain)
+          if (
+            x.key === r.key &&
+            x.a > r.a &&
+            x.quote.toLowerCase() === r.quote.toLowerCase()
+          ) {
+            x.status = "Confirmed";
+            x.question = "";
+          }
+    }
   add(
     "Handoff",
     /\b(?:source code|zip file|live deployment|figma files?|pdf files?|hosting|domain name|print.ready files?)\b/gi,
@@ -415,12 +453,21 @@ const PAST =
   /\b(?:opened|closed|started|founded|launched|born|birthday|was|were|had|since|exams?|reopens?|married|already|spent|paid|raised|earn|made last|sold|quoted|charged|took|rent|salary|turnover|revenue|worth|per year|a month|ago|cost (?:us|me)|last (?:year|month|time))\b/i;
 const OTHER =
   /\b(?:(?:[Mm]y|[Oo]ur|[Hh]is|[Hh]er|[Tt]heir|[Aa]|[Tt]he) (?:\w+ )?(?:boss|mom|mum|dad|father|mother|brother|sister|friend|wife|husband|partner|trainer|nephew|cousin|manager|neighbou?r|uncle|aunt)|competitors?|someone|[A-Z][a-z]+ (?:ji )?(?:ka|ki|ke)(?! liye)|[A-Z][a-z]+'s|client of mine)\b/;
-export function analyze(raw: string): Finding[] {
-  const rows = match(raw).map((r: any) => ({ ...r }));
+/**
+ * `replies` holds where each client reply starts, and `kept` the decisions the
+ * freelancer has put back.
+ */
+export function analyze(
+  raw: string,
+  replies: number[] = [],
+  kept: number[] = [],
+): Finding[] {
+  const rows = match(raw, replies, kept).map((r: any) => ({ ...r }));
   const asks = ASK.test(raw);
   for (const r of rows) {
     if (
       r.status !== "Confirmed" ||
+      r.out !== undefined ||
       r.a < 0 ||
       !["Deliverable", "Feature", "Budget", "Timeline", "Platform"].includes(
         r.label,

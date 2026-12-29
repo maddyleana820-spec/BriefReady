@@ -28,8 +28,10 @@ const small =
 /** Parts of the client's text that no finding covers. */
 export function uncovered(p: Project): Hint[] {
   const raw = p.review.messages.join("\n\n");
-  // "Not wanted" words were dealt with, so they are not missed ones.
-  const rows = p.review.rows.filter((r) => r.a >= 0 && (!r.resolved || r.out));
+  // Words the client or freelancer has settled were dealt with, so they are not missed ones.
+  const rows = p.review.rows.filter(
+    (r) => r.a >= 0 && (!r.resolved || r.out !== undefined),
+  );
   const out: Hint[] = [];
   for (const m of raw.matchAll(/[^.!?;,\n।]+/g)) {
     let at = m.index;

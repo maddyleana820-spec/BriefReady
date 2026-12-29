@@ -7965,8 +7965,8 @@ function nullish(input2) {
 }
 function cleanRegex(source) {
   const start = source.startsWith("^") ? 1 : 0;
-  const end = source.endsWith("$") ? source.length - 1 : source.length;
-  return source.slice(start, end);
+  const end2 = source.endsWith("$") ? source.length - 1 : source.length;
+  return source.slice(start, end2);
 }
 function floatSafeRemainder(val, step) {
   const ratio = val / step;
@@ -36696,15 +36696,45 @@ var EMPTY_COMPLETION_RESULT = {
   }
 };
 
+// src/decide.ts
+var the = "(?:(?:a|an|the|any|that|this|your) )?";
+var end = "(?: (?:please|pls|now|for now|right now|any ?more|at all|thanks|thank you|bhai|ji|part))*";
+var lead = "(?:(?:no|nope|nah|nahi|nahin|actually|sorry|please|pls|ok|okay|and|also|so|we decided|\u0939\u093E\u0901|\u0928\u0939\u0940\u0902) (?:, )?)*";
+var need = "(?:need|want|require)";
+var no = [
+  `${lead}no (?:need (?:for|of) )?${the}\xA7(?: (?:needed|required|wanted|necessary))?${end}`,
+  `${lead}(?:(?:we|i) )?(?:do not|don't|dont|won't|will not|no longer) (?:really |actually )?${need} ${the}\xA7${end}`,
+  `${lead}(?:(?:we|i|you) (?:can )?|let's |lets )?(?:skip|drop|remove|cancel|exclude|leave out|forget) ${the}\xA7(?: out)?${end}`,
+  `${lead}(?:leave|take) ${the}\xA7 out${end}`,
+  `${lead}${the}\xA7 (?:is |are )?(?:not|isn't|aren't) (?:needed|required|wanted|necessary)${end}`,
+  `${lead}${the}\xA7 (?:abhi )?(?:nahi|nahin|nhi|mat|\u0928\u0939\u0940\u0902) (?:chahiye|chaiye|chahie|chahiya|rakhna|karna|dalna|banana|\u091A\u093E\u0939\u093F\u090F)${end}`,
+  `${lead}\xA7 (?:hata do|hatao)${end}`
+].map((x) => new RegExp(`^(?:${x})$`, "u"));
+var agree = "(?:yes|yeah|yep|yup|sure|ok|okay|definitely|haan|han|ha|ji haan|ji|please|pls|\u0939\u093E\u0901|\u0939\u093E\u0902|actually|also|and)";
+var yes = [
+  `(?:${agree} (?:, )?)+(?:to )?${the}\xA7(?: (?:too|also|as well|is needed|is required|is in|in))?${end}`,
+  `(?:${agree} (?:, )?)*(?:(?:we|i) (?:do |also |really |definitely )*(?:need|want)|let's (?:include|add|keep)|include|add|keep|go ahead with) ${the}\xA7(?: (?:too|also|as well|in|to the scope))?${end}`,
+  `(?:${agree} (?:, )?)*\xA7 (?:(?:haan|bhi|zaroor|zarur) )*(?:chahiye|chaiye|chahie|add karo|add kar do|rakho|rakhna hai|daal do|bana do|\u091A\u093E\u0939\u093F\u090F)${end}`
+].map((x) => new RegExp(`^(?:${x})$`, "u"));
+function decide(raw, a, b) {
+  const stop = /[.!?\n;।]|, ?(?=(?:but|lekin|par)\b)|\b(?:but|lekin)\b/gi;
+  let s = 0;
+  for (const m of raw.slice(0, a).matchAll(stop)) s = m.index + m[0].length;
+  const x = raw.slice(b).search(new RegExp(stop.source, "i")), e = x < 0 ? raw.length : b + x;
+  if (raw[e] === "?") return "";
+  const said = (raw.slice(s, a) + " \xA7 " + raw.slice(b, e)).toLowerCase().replace(/’/g, "'").replace(/["“”()*]/g, " ").replace(/,/g, " , ").replace(/\s+/g, " ").replace(/[\s,]+$/, "").trim();
+  return no.some((re) => re.test(said)) ? "no" : yes.some((re) => re.test(said)) ? "yes" : "";
+}
+
 // src/analyze.ts
 var num = String.raw`\d+(?:,\d+)*(?:\.\d+)?`;
 var span = num + String.raw`(?:\s*(?:-|–|to|se)\s*(?:[$€£₹]\s*|Rs\.?\s*)?${num})?`;
 var unit = String.raw`\s*(?:(?:k|l|lakhs?|lacs?|crores?|cr|hazaa?r|hajaa?r|thousand|million)\b|(?:हजार|हज़ार|हज़ार|लाख|करोड़|करोड़)(?![\u0900-\u097F]))`;
 var money = String.raw`\s*(?:dollars?|rupees|rupaye|rs|usd|inr|euros?|bucks)\b`;
 var people = String.raw`(?!\d|[,.]\d|\s*(?:\+\s*)?(?:users|customers|members|visitors|followers|products|items|students|people|orders|downloads|views|words|photos|images|sq|days?|weeks?|months?|years?|pages?|din|hafte|mahine|%)\b)`;
-var lead = String.raw`(?:(?:budget(?:\s+(?:is|of|hai|ka))?:?|under|up to|upto|max(?:imum)?|below|around|about|approx(?:imately)?\.?|roughly|within)\s*)`;
+var lead2 = String.raw`(?:(?:budget(?:\s+(?:is|of|hai|ka))?:?|under|up to|upto|max(?:imum)?|below|around|about|approx(?:imately)?\.?|roughly|within)\s*)`;
 var budgetPattern = new RegExp(
-  String.raw`(?<![\w.,])(?:${lead}*(?:(?:[$€£₹]|USD|INR|Rs\.?)\s*${span}(?:${unit})?|${span}${unit}(?:${money})?|${span}${money})|budget(?:\s+(?:is|of|hai|ka|around|about|under|max|approx(?:imately)?|roughly|up to|within))*\s*[:=-]?\s*${span})${people}`,
+  String.raw`(?<![\w.,])(?:${lead2}*(?:(?:[$€£₹]|USD|INR|Rs\.?)\s*${span}(?:${unit})?|${span}${unit}(?:${money})?|${span}${money})|budget(?:\s+(?:is|of|hai|ka|around|about|under|max|approx(?:imately)?|roughly|up to|within))*\s*[:=-]?\s*${span})${people}`,
   "gi"
 );
 var scale = {
@@ -36727,7 +36757,7 @@ function amount(quote) {
   )?.[1][0];
   return values.map((n) => n * (suffix ? scale[suffix.toLowerCase()] : 1));
 }
-function match(raw) {
+function match(raw, replies, kept) {
   const rows = [];
   function add(label2, re, q = "", priority = 1, key2 = label2) {
     for (const m of raw.matchAll(re)) {
@@ -36873,6 +36903,7 @@ function match(raw) {
       r.question = "Which page count should we use for the quote?";
     }
   }
+  const plain = rows.filter((r) => r.status === "Confirmed");
   for (const k of [
     "Timeline",
     "Budget",
@@ -36898,6 +36929,31 @@ function match(raw) {
       }
     }
   }
+  if (replies.length)
+    for (const r of [...rows].sort((x, y) => x.a - y.a)) {
+      if (!["Feature", "Deliverable", "Platform"].includes(r.key)) continue;
+      const start = replies.filter((n) => n <= r.a).pop();
+      if (start === void 0 || kept.includes(r.a)) continue;
+      const same = rows.filter(
+        (x) => x.key === r.key && x.a <= r.a && x.quote.toLowerCase() === r.quote.toLowerCase()
+      );
+      if (!same.some((x) => x.a < start)) continue;
+      const said = decide(raw, r.a, r.b);
+      if (!said) continue;
+      for (const x of same) {
+        x.resolved = said === "no" || x !== r;
+        x.out = said === "no";
+        x.status = said === "yes" && x === r ? "Confirmed" : "Unclear";
+        x.question = x.status === "Confirmed" ? "" : "Should we include \u201C" + x.quote + "\u201D in the final scope?";
+      }
+      if (said === "yes") {
+        for (const x of plain)
+          if (x.key === r.key && x.a > r.a && x.quote.toLowerCase() === r.quote.toLowerCase()) {
+            x.status = "Confirmed";
+            x.question = "";
+          }
+      }
+    }
   add(
     "Handoff",
     /\b(?:source code|zip file|live deployment|figma files?|pdf files?|hosting|domain name|print.ready files?)\b/gi
@@ -36991,11 +37047,11 @@ var CUE = {
 };
 var PAST = /\b(?:opened|closed|started|founded|launched|born|birthday|was|were|had|since|exams?|reopens?|married|already|spent|paid|raised|earn|made last|sold|quoted|charged|took|rent|salary|turnover|revenue|worth|per year|a month|ago|cost (?:us|me)|last (?:year|month|time))\b/i;
 var OTHER = /\b(?:(?:[Mm]y|[Oo]ur|[Hh]is|[Hh]er|[Tt]heir|[Aa]|[Tt]he) (?:\w+ )?(?:boss|mom|mum|dad|father|mother|brother|sister|friend|wife|husband|partner|trainer|nephew|cousin|manager|neighbou?r|uncle|aunt)|competitors?|someone|[A-Z][a-z]+ (?:ji )?(?:ka|ki|ke)(?! liye)|[A-Z][a-z]+'s|client of mine)\b/;
-function analyze(raw) {
-  const rows = match(raw).map((r) => ({ ...r }));
+function analyze(raw, replies = [], kept = []) {
+  const rows = match(raw, replies, kept).map((r) => ({ ...r }));
   const asks = ASK.test(raw);
   for (const r of rows) {
-    if (r.status !== "Confirmed" || r.a < 0 || !["Deliverable", "Feature", "Budget", "Timeline", "Platform"].includes(
+    if (r.status !== "Confirmed" || r.out !== void 0 || r.a < 0 || !["Deliverable", "Feature", "Budget", "Timeline", "Platform"].includes(
       r.label
     ))
       continue;
@@ -37122,8 +37178,8 @@ function build(messages2, rows = analyze(messages2.join("\n\n"))) {
       (r) => r.label + (r.quote ? " (\u201C" + r.quote + "\u201D)" : "") + " \u2014 To be confirmed"
     ).join("\n") || "Review with the client."
   };
-  const no = [...new Set(rows.filter((r) => r.out).map((r) => r.quote))];
-  if (no.length) fields["Not included"] = no.join(" \xB7 ");
+  const no2 = [...new Set(rows.filter((r) => r.out).map((r) => r.quote))];
+  if (no2.length) fields["Not included"] = no2.join(" \xB7 ");
   const list = [
     .../* @__PURE__ */ new Set([
       ...facts.filter(
@@ -37252,7 +37308,12 @@ var prompts = {
 };
 function review(messages2, preset = "General", title = "", previous = []) {
   const raw = messages2.join("\n\n");
-  let rows = analyze(raw);
+  let at = 0;
+  const replies = messages2.slice(0, -1).map((m) => at += m.length + 2);
+  const kept = previous.filter(
+    (x) => x.out === false && !x.resolved && raw.slice(x.a, x.b) === x.quote && x.status !== "Confirmed"
+  ).map((x) => x.a);
+  let rows = analyze(raw, replies, kept);
   if (["Video", "Branding"].includes(preset))
     rows = rows.filter(
       (r) => !(r.status === "Missing" && ["Functionality", "Page list"].includes(r.label))
@@ -37274,7 +37335,10 @@ function review(messages2, preset = "General", title = "", previous = []) {
       rows.push(x);
   const out = previous.filter((x) => x.out && raw.slice(x.a, x.b) === x.quote);
   rows = rows.map(
-    (r) => out.some((x) => x.a < r.b && x.b > r.a) ? { ...r, out: true, resolved: true } : r
+    (r) => (
+      // Unless the client has since said yes to it.
+      !(r.resolved && r.out === false) && out.some((x) => x.a < r.b && x.b > r.a) ? { ...r, out: true, resolved: true } : r
+    )
   );
   const result = build(messages2, settle2(rows));
   result.title = title;

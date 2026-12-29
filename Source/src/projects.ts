@@ -87,7 +87,19 @@ export function review(
   previous: Finding[] = [],
 ) {
   const raw = messages.join("\n\n");
-  let rows = analyze(raw);
+  let at = 0;
+  const replies = messages.slice(0, -1).map((m) => (at += m.length + 2));
+  // Something the freelancer put back stays, whatever the reply said.
+  const kept = previous
+    .filter(
+      (x) =>
+        x.out === false &&
+        !x.resolved &&
+        raw.slice(x.a, x.b) === x.quote &&
+        x.status !== "Confirmed",
+    )
+    .map((x) => x.a);
+  let rows = analyze(raw, replies, kept);
   if (["Video", "Branding"].includes(preset))
     rows = rows.filter(
       (r) =>
@@ -120,7 +132,8 @@ export function review(
   // "Not wanted" stays with the exact words it was set on. A new mention is new.
   const out = previous.filter((x) => x.out && raw.slice(x.a, x.b) === x.quote);
   rows = rows.map((r) =>
-    out.some((x) => x.a < r.b && x.b > r.a)
+    // Unless the client has since said yes to it.
+    !(r.resolved && r.out === false) && out.some((x) => x.a < r.b && x.b > r.a)
       ? { ...r, out: true, resolved: true }
       : r,
   );

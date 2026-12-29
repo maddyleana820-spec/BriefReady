@@ -1,3 +1,4 @@
+import { asked, bare } from "./decide.js";
 import type { Book, Project } from "./projects.js";
 export type ChatMessage = { from: string; text: string };
 const day = String.raw`\d{1,4}[\/.-]\d{1,2}(?:[\/.-]\d{1,4})?`;
@@ -131,6 +132,10 @@ export function replyFrom(questions: string[], answers: string[]) {
       if (!a) return "";
       const lead = (re: RegExp, words: string) =>
         re.test(a) ? "" : words + " ";
+      const work = asked(q),
+        plain = work && bare(a);
+      if (plain)
+        return (plain === "yes" ? "Yes, include " : "No ") + work + ".";
       if (/budget/i.test(q)) return lead(/budget/i, "Budget") + a + ".";
       if (/form submissions/i.test(q))
         return (

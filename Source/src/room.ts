@@ -1,5 +1,6 @@
 // One shared view of a client link: the client's page and the freelancer's
 // project read the same record, so both stacks change together.
+import { asked, decide } from "./decide";
 import { useEffect, useRef, useState } from "react";
 import { analyze, type Finding, type Status } from "./analyze";
 import { api } from "./Account";
@@ -43,7 +44,11 @@ export type Room = {
 /** Blank, a definite answer, or one the rules still find vague. */
 export function stateOf(question: string, answer = ""): "" | Status {
   if (!answer.trim()) return "";
-  const rows = analyze(replyFrom([question], [answer])).filter((r) => r.quote);
+  const said = replyFrom([question], [answer]);
+  const work = asked(question),
+    at = said.toLowerCase().indexOf(work.toLowerCase());
+  if (work && at >= 0 && decide(said, at, at + work.length)) return "Confirmed";
+  const rows = analyze(said).filter((r) => r.quote);
   return rows.length && rows.every((r) => r.status === "Unclear")
     ? "Unclear"
     : "Confirmed";

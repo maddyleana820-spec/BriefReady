@@ -8,6 +8,7 @@
 - Every point is marked confirmed, unclear or not found, with the client's exact words.
 - Understands amounts such as 50k and 2 lakh, common Hinglish and basic Hindi.
 - **Not wanted** takes something the client does not want out of the work and the questions. The brief lists it as not included.
+- A clear reply such as "No chatbot" or "Yes, include the chatbot" settles that question. "Maybe" or "not yet" leaves it open.
 - Six project types with their own questions.
 
 ## Ask and agree
