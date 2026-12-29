@@ -24,6 +24,23 @@
 - Work added later gets its own price, extra days, approval and receipt.
 - Risks, version comparison, history with a 3D timeline, and PDF export.
 
+## Run the business side
+
+These seven tools are on the home page, under **Business tools** in the top bar and in the menu. Those that need an approved quote offer a made-up sample project, marked "sample".
+
+For freelancers:
+
+- **Invoice** makes a PDF from the approved price: the whole quote, one payment stage or an approved change. The same work cannot be billed twice in a project. It splits GST into CGST and SGST, or uses IGST for another state. Have an accountant check it.
+- **Is it worth it?** turns price, hours, costs and tax into real earnings per hour, and gives the price that reaches your target.
+- **Payment reminder** writes a friendly, firm or final message in English or Hinglish. You send it yourself on WhatsApp.
+- **Delivery sign-off** lets the client tick each finished item on their private page, or say what is missing. Both sides get a signed receipt.
+
+For business owners:
+
+- **Brief builder** turns a few answers into a clear brief, and shows what a freelancer will probably still ask.
+- **Compare quotes** puts two or three pasted quotes side by side and shows what each leaves out. It matches words, so every answer can be corrected.
+- **Business dashboard** adds up money agreed, received, owed and late, and lists the dates coming up in all projects.
+
 ## Around it
 
 - 3D home page and project stack, with a fallback for devices without WebGL.

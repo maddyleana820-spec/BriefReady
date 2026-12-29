@@ -10,6 +10,7 @@ import {
   upiLink,
   type Quote,
 } from "./quote";
+import { dues } from "./business";
 import type { Project } from "./projects";
 
 /** For the payer's own UPI app. BriefReady never touches the money. */
@@ -114,9 +115,9 @@ export function Payments({
   keep: (p: Project) => void;
 }) {
   const quote = approvedQuote(p);
-  if (!priced(quote)) return null;
   const paid = p.paid || [];
-  const steps = stages(quote);
+  const steps = dues(p);
+  if (!priced(quote) || !steps.length) return null;
   const first = steps[0].name === "To start" ? steps[0] : undefined;
   const got = first && paid.find((x) => x.name === first.name);
   return (

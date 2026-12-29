@@ -35,6 +35,13 @@ const kinds: Record<string, string> = {
   Account: "key",
   "Use in AI apps": "plug",
   "Connect Gmail": "mail",
+  Invoice: "save",
+  "Is it worth it?": "gauge",
+  "Payment reminder": "mail",
+  "Delivery sign-off": "tick",
+  "Brief builder": "write",
+  "Compare quotes": "compare",
+  "Business dashboard": "files",
 };
 const glyphs: Record<string, typeof Check> = {
   files: FolderOpen,

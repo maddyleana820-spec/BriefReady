@@ -43,6 +43,41 @@ export const pasted = (text: string) =>
 
 const topics: [RegExp, string, Step?][] = [
   [
+    /\b(invoices?|bill(?:ing)?|gstin)\b/,
+    "Open Invoice. It uses the price your client approved, so you only add names, addresses and a GSTIN if you charge GST. Then you download a PDF.",
+    { label: "Open Invoice", action: "Invoice" },
+  ],
+  [
+    /\b(late payments?|remind\w*|not paid|unpaid|overdue|chase)\b/,
+    "Open Payment reminder. Set the due date and pick a friendly, firm or final message in English or Hinglish. You send it yourself.",
+    { label: "Open Payment reminder", action: "Payment reminder" },
+  ],
+  [
+    /\b(worth|per hour|hourly|profit|earn(?:ings?)?)\b/,
+    "Open Is it worth it? Enter your hours and costs, and it shows what you really earn per hour.",
+    { label: "Open Is it worth it?", action: "Is it worth it?" },
+  ],
+  [
+    /\b(sign(?:ed)?[- ]?off|hand ?over|finished work)\b/,
+    "Open Delivery sign-off. The client ticks each finished item, or says what is missing.",
+    { label: "Open Delivery sign-off", action: "Delivery sign-off" },
+  ],
+  [
+    /\b(compare (?:the )?quotes?|(?:two|three|which|best|cheapest) quotes?)\b/,
+    "Open Compare quotes and paste what each freelancer sent. It shows what each one leaves out.",
+    { label: "Open Compare quotes", action: "Compare quotes" },
+  ],
+  [
+    /\b(hire|hiring|brief builder|business owner)\b/,
+    "Open Brief builder. Answer a few questions and it writes a brief you can send to any freelancer.",
+    { label: "Open Brief builder", action: "Brief builder" },
+  ],
+  [
+    /\b(dashboard|owed|owes? me)\b/,
+    "Open Business dashboard. It shows the money agreed, received and late, and the dates coming up in all your projects.",
+    { label: "Open Business dashboard", action: "Business dashboard" },
+  ],
+  [
     /\b(gmail|inbox)\b/,
     "In New review, choose Import from Gmail, connect your account and pick the client’s email. If you do not see that button, Gmail is not set up on this site yet. You can paste the email instead.",
     review,
@@ -122,7 +157,7 @@ export function guide(question: string, p: Project): Said | undefined {
   // "How do I…" is about the website. Without a project, so is everything else.
   if (
     has(p) &&
-    !/\bhow (?:do|can|to|does|should|accurate)\b|\bwhere\b|\bkaise\b|\b(?:gmail|mcp|upi)\b/.test(
+    !/\bhow (?:do|can|to|does|should|accurate)\b|\bwhere\b|\bkaise\b|\b(?:gmail|mcp|upi|invoices?|overdue|late payments?|worth it|sign[- ]?off|compare quotes?|dashboard)\b/.test(
       q,
     )
   )

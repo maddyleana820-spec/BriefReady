@@ -14,7 +14,15 @@ export type Change = {
   text: string;
   total: number;
   days: number;
-  decision: { ok: boolean; name: string; at: string; receipt: string } | null;
+  /** Finished work to tick off. Such a request has no price. */
+  items?: string[];
+  decision: {
+    ok: boolean;
+    name: string;
+    at: string;
+    receipt: string;
+    missing?: string[];
+  } | null;
 };
 export type Room = {
   title: string;

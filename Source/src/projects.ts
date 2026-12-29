@@ -1,6 +1,7 @@
 import { analyze, samples, type Finding } from "./analyze.js";
 import { build, type Review } from "./model.js";
 import type { Extra, Quote } from "./quote.js";
+import type { Effort, Invoice, Party, Signoff } from "./business.js";
 
 export const presets = [
   "General",
@@ -188,6 +189,19 @@ export type Project = Revision & {
   extras?: Extra[];
   /** Payments the freelancer says have arrived. */
   paid?: Payment[];
+  /** The day each payment is due, by its name. */
+  due?: Record<string, string>;
+  effort?: Effort;
+  invoices?: Invoice[];
+  signoffs?: Signoff[];
+  /** The last details typed on an invoice for this project. */
+  bill?: {
+    from: Party;
+    to: Party;
+    state: string;
+    sac: string;
+    across: boolean;
+  };
 };
 export type Book = { active: string; projects: Project[] };
 export const uuid = () => crypto.randomUUID();

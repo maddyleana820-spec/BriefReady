@@ -45,7 +45,9 @@ import { AskButton, Connect } from "./Connect";
 import { Stationery } from "./Stationery";
 import { MotionButton } from "./Motion";
 import { Gmail, useGmail } from "./Gmail";
-import { Home } from "./Home";
+import { BusinessTool, isBusiness, ProjectKit } from "./BusinessTools";
+import { sampleId, sampleJob } from "./business";
+import { Home, toToolkit } from "./Home";
 import { Menu } from "./Menu";
 import { Theme } from "./Theme";
 import { Share, ChatImport, Backup } from "./Share";
@@ -241,12 +243,25 @@ function App({ session }: { session: Session }) {
       const d = room?.changes.find((c) => c.id === x.id)?.decision;
       return d && !x.decision ? [{ ...x, decision: d }] : [];
     });
-    if (!news?.length) return;
+    const signed = p.signoffs?.flatMap((x) => {
+      const d = room?.changes.find((c) => c.id === x.id)?.decision;
+      return d && !x.decision ? [{ ...x, decision: d }] : [];
+    });
+    if (!news?.length && !signed?.length) return;
     put({
       ...p,
       time: Date.now(),
-      extras: p.extras!.map((x) => news.find((n) => n.id === x.id) || x),
+      extras: p.extras?.map((x) => news?.find((n) => n.id === x.id) || x),
+      signoffs: p.signoffs?.map((x) => signed?.find((n) => n.id === x.id) || x),
     });
+    if (!news?.length) {
+      toast(
+        signed![0].decision.ok
+          ? "The client signed off the work"
+          : "The client says something is missing",
+      );
+      return;
+    }
     const [x] = news;
     toast(
       `${x.text}: ${rupees(extraTotal(x))} ${x.decision.ok ? "approved" : "declined"}`,
@@ -499,6 +514,10 @@ function App({ session }: { session: Session }) {
     }
     write(v);
     dialog(title);
+  }
+  function showTools() {
+    if (!home) visit("home");
+    requestAnimationFrame(() => requestAnimationFrame(toToolkit));
   }
   function locate(i: number, reverse = false) {
     if (reverse) {
@@ -940,6 +959,7 @@ function App({ session }: { session: Session }) {
                   Home
                 </button>
                 <Dashboard open={start} />
+                <button onClick={showTools}>Business tools</button>
                 <AskButton open={start} />
                 <button
                   aria-label="How it works"
@@ -1166,6 +1186,7 @@ function App({ session }: { session: Session }) {
                   </p>
                 )}
                 {!!raw && <Toolbar p={p} open={start} />}
+                {!!raw && <ProjectKit open={start} />}
                 {previous && (
                   <div className="undo">
                     <button
@@ -1414,7 +1435,9 @@ function App({ session }: { session: Session }) {
         </div>
       </div>
       <dialog
-        className={tools.includes(action) ? "tools-dialog" : ""}
+        className={
+          tools.includes(action) || isBusiness(action) ? "tools-dialog" : ""
+        }
         data-screen={action}
         aria-labelledby="screen-title"
         ref={ref}
@@ -1443,6 +1466,25 @@ function App({ session }: { session: Session }) {
             online={cloud}
             room={room}
             problem={problem}
+          />
+        ) : isBusiness(action) ? (
+          <BusinessTool
+            key={action + p.id}
+            {...{ action, p, book }}
+            keep={put}
+            open={start}
+            pick={(id, screen = action) => {
+              store({ ...book, active: id });
+              undo(null);
+              dialog(screen);
+            }}
+            sample={() => {
+              const old = book.projects.find((x) => x.id === sampleId);
+              put(old || sampleJob());
+              undo(null);
+            }}
+            online={cloud}
+            say={toast}
           />
         ) : action === "How accurate it is" ? (
           <Accuracy />

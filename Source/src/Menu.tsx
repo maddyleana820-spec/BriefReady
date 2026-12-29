@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { AlignJustify, X } from "lucide-react";
 import { FoldMark } from "./Desk";
+import { kit } from "./business";
 import { tryIt } from "./Home";
 import { MotionButton } from "./Motion";
 import { tabs, type Tab } from "./model";
@@ -56,6 +57,7 @@ export function Menu({
         ["Try the demo", "See the freelancer and client sides", tryIt],
       ],
     ],
+    ["Business tools", kit.map(([name, note]) => tool(name, note))],
     ...(project
       ? [
           [

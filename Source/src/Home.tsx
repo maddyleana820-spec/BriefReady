@@ -4,6 +4,7 @@ import { samples, shown, statuses, type Status } from "./analyze";
 import { hosted } from "./Account";
 import { build, type Review } from "./model";
 import { nameOf, score, type Book } from "./projects";
+import { Toolkit } from "./BusinessTools";
 import { Watermark } from "./Watermark";
 import { createShelf, type Item } from "./shelf";
 
@@ -18,6 +19,12 @@ const day = (t: number) =>
 
 type Card = Item & { text: string; note: string };
 
+/** Scrolls to the business tools and moves focus there. */
+export function toToolkit() {
+  const el = document.getElementById("toolkit");
+  el?.scrollIntoView({ behavior: isStill() ? "instant" : "smooth" });
+  el?.querySelector("button")?.focus({ preventScroll: true });
+}
 /** Opens the demo of both sides. The offline copy uses the live site's. */
 export function tryIt() {
   if (hosted) location.hash = "demo";
@@ -185,6 +192,9 @@ export function Home({
             <button className="btn" onClick={tryIt}>
               See it as the client
             </button>
+            <button className="btn" onClick={toToolkit}>
+              See 7 business tools
+            </button>
           </div>
         </div>
         {!flat && (
@@ -227,6 +237,7 @@ export function Home({
         </div>
       </section>
       <div className="wrap">
+        <Toolkit open={open} />
         <section className="card totals" aria-label="Totals for all projects">
           {(
             [

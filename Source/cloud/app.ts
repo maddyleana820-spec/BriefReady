@@ -147,6 +147,11 @@ const text = (v: unknown, max: number, what: string) => {
     throw new Problem("Check the " + what + ".");
   return v.trim();
 };
+const checklist = (v: unknown) => {
+  if (!Array.isArray(v) || v.length > 40)
+    throw new Problem("Check the list of work.");
+  return v.map((x) => text(x, 400, "list of work"));
+};
 
 export async function handle(request: Request, env: Env): Promise<Response> {
   const { query } = env;
@@ -596,9 +601,13 @@ export async function handle(request: Request, env: Env): Promise<Response> {
         text: text(body.text, 400, "description"),
         total: Number(body.total),
         days: Number(body.days),
+        // A list of finished work asks for a delivery sign-off, not for money.
+        ...(body.items === undefined ? {} : { items: checklist(body.items) }),
       };
       if (
-        !(change.total > 0 && change.total <= 1e9) ||
+        !(change.items
+          ? change.total === 0 && change.items.length
+          : change.total > 0 && change.total <= 1e9) ||
         !Number.isInteger(change.days) ||
         change.days < 0 ||
         change.days > 365
@@ -620,14 +629,23 @@ export async function handle(request: Request, env: Env): Promise<Response> {
       const [c] = await query("SELECT * FROM changes WHERE id=$1", [id]);
       if (!c) throw new Problem("This change request was not found.", 404);
       const at = new Date().toISOString();
+      const change = unseal(key, c.data, id);
+      const missing: string[] =
+        body.missing === undefined ? [] : checklist(body.missing);
+      if (
+        missing.some((x) => !change.items?.includes(x)) ||
+        (change.items && body.ok === missing.length > 0)
+      )
+        throw new Problem("Tick what is finished, or say what is missing.");
       const decision = {
         ok: body.ok,
         name,
         at,
+        ...(change.items ? { missing } : {}),
         receipt: body.ok
           ? issue(env.key, {
               link: row.id.slice(0, 16),
-              brief: hash(unseal(key, c.data, id).doc),
+              brief: hash(change.doc),
               name,
               at,
             })

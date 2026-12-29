@@ -11,7 +11,6 @@
 - Password reset that does not weaken encryption
 - Teams with more than one person per workspace
 - More Indian languages, starting with full Hindi
-- Invoices after each payment stage
 - A phone app that accepts chats from the WhatsApp share menu
 
 **Not planned**

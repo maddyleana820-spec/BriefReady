@@ -294,6 +294,45 @@ it("lets only the owner price a change and only one answer count", async () => {
   const { rows } = await db.query<any>("SELECT data FROM changes");
   expect(JSON.stringify(rows)).not.toContain("Chatbot");
 }, 30000);
+it("signs off delivered work item by item", async () => {
+  const a = await join("maker");
+  const { token } = await call(
+    "share-create",
+    { title: "Gym", brief: "Brief", questions: [] },
+    a.cookie,
+  );
+  const items = ["App", "Booking"];
+  const ask = {
+    token,
+    id: "d1",
+    doc: "Delivered:\n- App\n- Booking",
+    text: "Delivery sign-off",
+    total: 0,
+    days: 0,
+    items,
+  };
+  // Free work needs a list, and a list never carries a price.
+  for (const bad of [{ items: [] }, { items: undefined }, { total: 5 }])
+    expect(
+      (await call("share-change", { ...ask, ...bad }, a.cookie)).status,
+    ).toBe(400);
+  expect((await call("share-change", ask, a.cookie)).status).toBe(200);
+  const say = (id: string, ok: boolean, missing?: string[]) =>
+    call("share-decide", { token, id, ok, name: "Client", missing });
+  expect((await say("d1", true, ["App"])).status).toBe(400);
+  expect((await say("d1", false, [])).status).toBe(400);
+  expect((await say("d1", false, ["Other"])).status).toBe(400);
+  const no = await say("d1", false, ["Booking"]);
+  expect(no.changes[0].decision).toMatchObject({
+    ok: false,
+    missing: ["Booking"],
+    receipt: "",
+  });
+  await call("share-change", { ...ask, id: "d2" }, a.cookie);
+  const { changes } = await say("d2", true, []);
+  const { receipt } = changes[1].decision;
+  expect((await call("receipt", { receipt, brief: ask.doc })).valid).toBe(true);
+}, 30000);
 it("drops AI quotes the client never wrote, and says when AI is off", async () => {
   const messages = ["I want a diet plan section. Budget 40k."];
   const ask = { messages, facts: "", question: "What is the budget?" };

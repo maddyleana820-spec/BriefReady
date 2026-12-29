@@ -77,7 +77,7 @@ export function ClientRoom({ token }: { token: string }) {
         (c) => !c.decision && !old.changes.some((o) => o.id === c.id),
       )
     ) {
-      say("A new change request needs your answer");
+      say("A new request needs your answer");
       requestAnimationFrame(() =>
         document
           .querySelector(".change-card:not(.yes, .no)")
@@ -202,11 +202,17 @@ export function ClientRoom({ token }: { token: string }) {
           c={c}
           known={data.approval?.name || name}
           busy={busy}
-          decide={(ok, by) =>
+          decide={(ok, by, missing) =>
             send(
               "share-decide",
-              { id: c.id, ok, name: by },
-              ok ? "Change approved." : "Change declined.",
+              { id: c.id, ok, name: by, missing },
+              missing
+                ? ok
+                  ? "Work signed off."
+                  : "Sent. " + data.owner + " can see what is missing."
+                : ok
+                  ? "Change approved."
+                  : "Change declined.",
             )
           }
         />
@@ -215,7 +221,9 @@ export function ClientRoom({ token }: { token: string }) {
         <h1>{data.title}</h1>
         <p>
           {!open
-            ? `${data.owner} has your approval. Nothing else to do here.`
+            ? data.changes.some((c) => !c.decision)
+              ? `${data.owner} has your approval of the brief. One request above needs your answer.`
+              : `${data.owner} has your approval. Nothing else to do here.`
             : of
               ? `${data.owner} needs ${of === 1 ? "one answer" : of + " short answers"} from you, then your approval. No account needed.`
               : `${data.owner} needs your approval. No account needed.`}
@@ -509,9 +517,84 @@ function ChangeRequest({
   c: Change;
   known: string;
   busy: boolean;
-  decide: (ok: boolean, name: string) => void;
+  decide: (ok: boolean, name: string, missing?: string[]) => void;
 }) {
-  const [name, sign] = useState(known);
+  const [name, sign] = useState(known),
+    [done, tick] = useState<string[]>([]);
+  if (c.items) {
+    const missing = c.items.filter((x) => !done.includes(x));
+    if (c.decision)
+      return (
+        <section
+          className={"card change-card " + (c.decision.ok ? "yes" : "no")}
+        >
+          <h2>
+            {c.decision.ok ? <ShieldCheck /> : <X />}{" "}
+            {c.decision.ok ? "Work signed off" : "Work not finished"}
+          </h2>
+          <p>
+            {c.decision.name}{" "}
+            {c.decision.ok
+              ? `signed off all ${c.items.length} items`
+              : "said this is missing: " + c.decision.missing?.join(", ")}{" "}
+            on {when(c.decision.at)}.
+          </p>
+          {c.decision.ok && (
+            <ReceiptCheck receipt={c.decision.receipt} brief={c.doc} />
+          )}
+        </section>
+      );
+    return (
+      <form
+        className="card change-card"
+        onSubmit={(e) => {
+          e.preventDefault();
+          decide(!missing.length, name, missing);
+        }}
+      >
+        <p>The work is ready</p>
+        <h2>Tick each item that is finished</h2>
+        <fieldset className="ticks">
+          <legend>Delivered work</legend>
+          {c.items.map((x) => (
+            <label className="attest" key={x}>
+              <input
+                type="checkbox"
+                checked={done.includes(x)}
+                onChange={(e) =>
+                  tick(
+                    e.target.checked
+                      ? [...done, x]
+                      : done.filter((y) => y !== x),
+                  )
+                }
+              />
+              {x}
+            </label>
+          ))}
+        </fieldset>
+        <label className="tool-field">
+          Your full name
+          <input
+            required
+            maxLength={100}
+            autoComplete="name"
+            value={name}
+            onChange={(e) => sign(e.target.value)}
+          />
+        </label>
+        <button
+          className={"btn mt-4" + (missing.length ? "" : " blue")}
+          disabled={busy || !name.trim()}
+        >
+          {missing.length ? <X /> : <Check />}
+          {missing.length
+            ? `Say ${missing.length === 1 ? "1 item is" : missing.length + " items are"} missing`
+            : "Sign off the work"}
+        </button>
+      </form>
+    );
+  }
   if (c.decision)
     return (
       <section className={"card change-card " + (c.decision.ok ? "yes" : "no")}>
